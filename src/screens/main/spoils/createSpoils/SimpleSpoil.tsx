@@ -51,14 +51,19 @@ const SimpleSpoil = () => {
   const { createSpoilHandler } = useCreateSpoilMutation();
   const { updateSpoilHandler } = useUpdateSpoilMutation();
   const { updateLessonHandler } = useUpdateLessonMutation();
-  const { data: spoilData, isLoading: isSpoilLoading } =
-    useGetSpoilDetailsQuery(spoilIdParam);
+  const {
+    data: spoilData,
+    isLoading: isSpoilLoading,
+    isFetching: isSpoilFetching,
+  } = useGetSpoilDetailsQuery(spoilIdParam);
   const createdSpoilId = useAuthStore((s) => s.createdSpoilId);
   const setCreatedSpoilIdInStore = useAuthStore((s) => s.setCreatedSpoilId);
   const resetDraft = useCreateSpoilStore((s) => s.resetDraft);
 
   useEffect(() => {
-    if (!spoilData || !isEditMode) {
+    // Wait for any in-flight refetch so a cached pre-save copy never fills the
+    // form (the loadedSpoilId guard would then skip the fresh data).
+    if (!spoilData || !isEditMode || isSpoilFetching) {
       return;
     }
 
@@ -73,6 +78,7 @@ const SimpleSpoil = () => {
     setLoadedSpoilId(spoilData.id);
   }, [
     isEditMode,
+    isSpoilFetching,
     loadedSpoilId,
     setBasicsData,
     setCreatedSpoilIdInStore,
@@ -168,7 +174,10 @@ const SimpleSpoil = () => {
     }
   };
 
-  if (isEditMode && isSpoilLoading) {
+  // Also hold the loader while a refetch is replacing the form with fresh data.
+  const isHydratingEdit =
+    isSpoilFetching && String(loadedSpoilId) !== String(spoilIdParam);
+  if (isEditMode && (isSpoilLoading || isHydratingEdit)) {
     return (
       <div className="min-h-screen flex items-center justify-center px-2 sm:px-4">
         <p className="text-sm text-[#5F6B76]">Loading Spoylz details...</p>

@@ -35,7 +35,7 @@ export const useUpdateLessonMutation = () => {
   }: UpdateLessonPayload): Promise<UpdateLessonResponse> => {
     const formData = new FormData();
     formData.append("_method", "patch");
-    formData.append("name", title);
+    formData.append("title", title);
     formData.append("type", type);
 
     if (type === "text" && content) {
@@ -67,6 +67,8 @@ export const useUpdateLessonMutation = () => {
   const updateLessonHandler = async (payload: UpdateLessonPayload) => {
     try {
       const res = await mutation.mutateAsync(payload);
+      // The edit form and spoil pages read lessons/modules from spoil-details.
+      queryClient.invalidateQueries({ queryKey: ["spoil-details"] });
       toast.success("Lesson updated");
 
       queryClient.invalidateQueries({ queryKey: ["lessons"] });

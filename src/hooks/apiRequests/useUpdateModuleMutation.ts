@@ -50,6 +50,8 @@ export const useUpdateModuleMutation = () => {
   const updateModuleHandler = async (payload: UpdateModulePayload) => {
     try {
       const res = await mutation.mutateAsync(payload);
+      // The edit form and spoil pages read lessons/modules from spoil-details.
+      queryClient.invalidateQueries({ queryKey: ["spoil-details"] });
       toast.success("Module updated");
 
       queryClient.invalidateQueries({ queryKey: ["modules"] });
