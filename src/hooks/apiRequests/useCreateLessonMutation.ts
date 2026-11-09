@@ -58,6 +58,8 @@ export const useCreateLessonMutation = () => {
       });
 
       const res = await mutation.mutateAsync(formData);
+      // The edit form and spoil pages read lessons/modules from spoil-details.
+      queryClient.invalidateQueries({ queryKey: ["spoil-details"] });
       // toast.success("Lesson created successfully");
 
       queryClient.invalidateQueries({ queryKey: ["spoil"] });

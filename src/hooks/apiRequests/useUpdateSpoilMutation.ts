@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 
 import type { ApiErrorResponse } from "@spt/types/error";
@@ -15,6 +15,8 @@ interface UpdateSpoilResponse {
 }
 
 export const useUpdateSpoilMutation = () => {
+  const queryClient = useQueryClient();
+
   const updateSpoil = async ({ id, payload }: { id: number | string; payload: FormData }):
     Promise<UpdateSpoilResponse> => {
     // backend expects a POST with _method=patch for legacy compatibility
@@ -124,6 +126,7 @@ export const useUpdateSpoilMutation = () => {
       }
 
       const res = await mutation.mutateAsync({ id, payload: formData });
+      queryClient.invalidateQueries({ queryKey: ["spoil-details"] });
 
       toast.success("Spoil updated successfully");
       return res;

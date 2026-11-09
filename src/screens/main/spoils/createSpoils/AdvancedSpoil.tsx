@@ -51,11 +51,17 @@ const AdvancedSpoil = () => {
 
   const createdSpoilId = useAuthStore((s) => s.createdSpoilId);
   const setCreatedSpoilIdInStore = useAuthStore((s) => s.setCreatedSpoilId);
-  const { data: spoilData, isLoading: isSpoilLoading } =
-    useGetSpoilDetailsQuery(spoilIdParam);
+  const {
+    data: spoilData,
+    isLoading: isSpoilLoading,
+    isFetching: isSpoilFetching,
+  } = useGetSpoilDetailsQuery(spoilIdParam);
 
   useEffect(() => {
-    if (!spoilData || !isEditMode) {
+    // Wait for any in-flight refetch: a cached copy from before the last save
+    // would otherwise fill the form, and the fresh data would then be skipped
+    // by the loadedSpoilId guard below.
+    if (!spoilData || !isEditMode || isSpoilFetching) {
       return;
     }
 
@@ -74,6 +80,7 @@ const AdvancedSpoil = () => {
     setLoadedSpoilId(spoilData.id);
   }, [
     isEditMode,
+    isSpoilFetching,
     loadedSpoilId,
     setBasicsData,
     setCertificateTemplate,
@@ -195,7 +202,10 @@ const AdvancedSpoil = () => {
     }
   };
 
-  if (isEditMode && isSpoilLoading) {
+  // Also hold the loader while a refetch is replacing the form with fresh data.
+  const isHydratingEdit =
+    isSpoilFetching && String(loadedSpoilId) !== String(spoilIdParam);
+  if (isEditMode && (isSpoilLoading || isHydratingEdit)) {
     return (
       <div className="min-h-screen flex items-center justify-center px-2 sm:px-4">
         <p className="text-sm text-[#5F6B76]">Loading Spoylz details...</p>

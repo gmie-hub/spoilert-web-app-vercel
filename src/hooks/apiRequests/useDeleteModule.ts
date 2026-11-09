@@ -38,6 +38,8 @@ export const useDeleteModule = () => {
   const deleteModuleHandler = async (id: number | string) => {
     try {
       const res = await mutation.mutateAsync(id);
+      // The edit form and spoil pages read lessons/modules from spoil-details.
+      queryClient.invalidateQueries({ queryKey: ["spoil-details"] });
       toast.success("Module deleted");
       queryClient.invalidateQueries({
         queryKey: ["modules"],
