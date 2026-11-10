@@ -58,7 +58,7 @@ export function MessageContent({ msg }: { msg: ChatMessage }) {
         href={uploading ? undefined : msg.mediaUrl}
         target="_blank"
         rel="noopener noreferrer"
-        className="relative block w-52 h-40 rounded-2xl overflow-hidden bg-[#F3F4F6]"
+        className="relative block w-52 max-w-full h-40 rounded-2xl overflow-hidden bg-[#F3F4F6]"
       >
         <Image
           src={msg.mediaUrl}
@@ -78,7 +78,7 @@ export function MessageContent({ msg }: { msg: ChatMessage }) {
 
   if (msg.type === "video") {
     return (
-      <div className="relative w-60 rounded-2xl overflow-hidden bg-black">
+      <div className="relative w-60 max-w-full rounded-2xl overflow-hidden bg-black">
         <video
           src={msg.mediaUrl}
           poster={msg.thumbnailUrl}

@@ -1,8 +1,8 @@
 "use client";
 
 import { Breadcrumbs } from "./preSpoilQuiz/components/Breadcrumbs";
-import { LoadingState } from "./preSpoilQuiz/components/LoadingState";
 import { MessageState } from "./preSpoilQuiz/components/MessageState";
+import { PreSpoilQuizSkeleton } from "./preSpoilQuiz/components/PreSpoilQuizSkeleton";
 import { PreSpoilQuizStageContent } from "./preSpoilQuiz/StageContent";
 import { usePreSpoilQuizScreen } from "./preSpoilQuiz/usePreSpoilQuizScreen";
 
@@ -20,7 +20,7 @@ export default function PreSpoilQuizPage({
   const screen = usePreSpoilQuizScreen({ spoilId, quizType, moduleId });
 
   if (screen.status === "loading") {
-    return <LoadingState />;
+    return <PreSpoilQuizSkeleton />;
   }
 
   if (screen.status !== "ready") {

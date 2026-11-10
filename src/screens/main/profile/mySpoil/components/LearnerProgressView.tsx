@@ -12,7 +12,7 @@ import useGetLearnerProgressQuery, {
 } from "@spt/hooks/apiRequests/useGetLearnerProgressQuery";
 import { CHAT_ENABLED } from "@spt/utils/chat/enabled";
 
-import { LoadingState } from "../../../spoil/preSpoilQuiz/components/LoadingState";
+import { LearnerProgressSkeleton } from "./LearnerProgressSkeleton";
 
 interface LearnerProgressViewProps {
   spoilId: number;
@@ -93,7 +93,7 @@ const LearnerProgressView: React.FC<LearnerProgressViewProps> = ({
   const name = getLearnerName(learner);
   const avatar = getLearnerAvatar(learner);
 
-  if (isLoading) return <LoadingState />;
+  if (isLoading) return <LearnerProgressSkeleton />;
 
   const data = progress ?? DUMMY_PROGRESS;
 

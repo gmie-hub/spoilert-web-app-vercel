@@ -4,8 +4,8 @@ import { useRouter } from "next/navigation";
 
 import type { EnrolledLearner } from "@spt/hooks/apiRequests/useGetEnrolledLearnersQuery";
 import useGetEnrolledLearnersQuery from "@spt/hooks/apiRequests/useGetEnrolledLearnersQuery";
-import { LoadingState } from "@spt/screens/main/spoil/preSpoilQuiz/components/LoadingState";
 
+import { LearnerProgressSkeleton } from "./LearnerProgressSkeleton";
 import LearnerProgressView from "./LearnerProgressView";
 
 const DUMMY_LEARNERS: EnrolledLearner[] = [
@@ -26,7 +26,7 @@ export default function LearnerProgressScreen({ spoilId, enrollmentId }: Props) 
   const router = useRouter();
   const { learners, isLoading } = useGetEnrolledLearnersQuery(spoilId);
 
-  if (isLoading) return <LoadingState />;
+  if (isLoading) return <LearnerProgressSkeleton />;
 
   // Fall back to dummy learners when API returns nothing (e.g. 405)
   const source = learners.length > 0 ? learners : DUMMY_LEARNERS;

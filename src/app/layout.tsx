@@ -5,6 +5,7 @@ import { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import { Toaster } from "react-hot-toast";
 
+import LoginModal from "@spt/components/loginModal";
 import { getSiteUrl } from "@spt/utils/siteUrl";
 
 import QueryProvider from "./providers/QueryProvider";
@@ -52,6 +53,9 @@ export default function RootLayout({
         <QueryProvider>
           <body className={inter.className}>
             {children}
+
+            {/* Pops up when the API says "Authenticated, please login" */}
+            <LoginModal />
 
             <Toaster
               position="top-right"

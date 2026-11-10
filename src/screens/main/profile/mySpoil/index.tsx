@@ -10,10 +10,10 @@ import { useAuthStore } from "@spt/store/authStore";
 import type { SpoilDatum } from "@spt/utils/spoils";
 
 import { ErrorState } from "../../home/spoilDetails/spoilDetails";
-import { LoadingState } from "../../spoil/preSpoilQuiz/components/LoadingState";
 import { mySpoilsTabOptions } from "../profileData";
 
 import MySpoilsCard from "./components/mySpoilsCard";
+import MySpoilsListSkeleton from "./components/MySpoilsListSkeleton";
 import MySpoilsSearchBar from "./components/mySpoilsSearchBar";
 import RepublishSpoilModal from "./components/RepublishSpoilModal";
 import RepublishSuccessModal from "./components/RepublishSuccessModal";
@@ -112,10 +112,6 @@ const MySpoilsSection = ({
 
   const router = useRouter();
 
-  if (isLoading) {
-    return <LoadingState />;
-  }
-
   if (isError) {
     return <ErrorState message={errorMessage} />;
   }
@@ -155,7 +151,12 @@ const MySpoilsSection = ({
       <MySpoilsSearchBar value={searchValue} onChange={setSearchValue} />
 
       <div className="mt-5 min-h-[420px]">
-        {filteredSpoils.length > 0 ? (
+        {isLoading ? (
+          <MySpoilsListSkeleton
+            activeTab={activeTab}
+            layoutClass={resultsLayoutClass}
+          />
+        ) : filteredSpoils.length > 0 ? (
           <div className={`grid gap-5 ${resultsLayoutClass}`}>
             {filteredSpoils.map((spoil) => (
               <MySpoilsCard

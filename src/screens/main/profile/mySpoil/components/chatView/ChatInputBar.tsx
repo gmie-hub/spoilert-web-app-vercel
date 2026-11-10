@@ -1,11 +1,13 @@
 "use client";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 
 import EmojiPicker, { type EmojiClickData, Theme } from "emoji-picker-react";
-import { FiCheck, FiMic, FiPaperclip, FiSend, FiSmile } from "react-icons/fi";
+import { FiCheck, FiMic, FiPaperclip, FiSend, FiSmile, FiSquare } from "react-icons/fi";
+import { LuAudioLines } from "react-icons/lu";
 
 import { AttachmentMenu } from "./AttachmentMenu";
 import { RecordingBar } from "./RecordingBar";
+import useSpeechToText from "./useSpeechToText";
 
 interface Props {
   inputText: string;
@@ -59,6 +61,35 @@ export function ChatInputBar({
     if (focusKey) inputRef.current?.focus();
   }, [focusKey]);
 
+  // Voice typing ("transcribe"): what's said is written into the box as it goes.
+  const inputTextRef = useRef(inputText);
+  useEffect(() => {
+    inputTextRef.current = inputText;
+  }, [inputText]);
+  const getInputText = useCallback(() => inputTextRef.current, []);
+  const {
+    isSupported: canTranscribe,
+    isListening,
+    toggle: toggleTranscribe,
+    stop: stopTranscribing,
+  } = useSpeechToText({ getText: getInputText, onText: onInputChange });
+
+  // The chat can close under it (e.g. it's disabled); never keep listening then.
+  useEffect(() => {
+    if (disabled || isRecording) stopTranscribing(true);
+  }, [disabled, isRecording, stopTranscribing]);
+
+  /** Typed or picked text takes over from what was being dictated. */
+  const changeText = (text: string) => {
+    stopTranscribing(true);
+    onInputChange(text);
+  };
+
+  const sendText = () => {
+    stopTranscribing(true);
+    onSendText();
+  };
+
   useEffect(() => {
     if (!showAttachMenu) return;
     const close = () => setShowAttachMenu(false);
@@ -82,13 +113,13 @@ export function ChatInputBar({
   const handleEmojiClick = (emojiData: EmojiClickData) => {
     const input = inputRef.current;
     if (!input) {
-      onInputChange(inputText + emojiData.emoji);
+      changeText(inputText + emojiData.emoji);
       return;
     }
     const start = input.selectionStart ?? inputText.length;
     const end = input.selectionEnd ?? inputText.length;
     const next = inputText.slice(0, start) + emojiData.emoji + inputText.slice(end);
-    onInputChange(next);
+    changeText(next);
     // restore cursor after the inserted emoji
     requestAnimationFrame(() => {
       const pos = start + emojiData.emoji.length;
@@ -162,32 +193,42 @@ export function ChatInputBar({
           onCancel={onCancelRecording}
         />
       ) : (
-        <div className="flex items-center gap-1.5 sm:gap-2 bg-[#F5F6F8] rounded-xl px-2.5 py-2 sm:px-3 sm:py-2.5">
+        <div
+          className={`flex items-center gap-1.5 sm:gap-2 bg-[#F5F6F8] rounded-xl px-2.5 py-2 sm:px-3 sm:py-2.5 ring-2 transition-shadow ${
+            isListening ? "ring-red-500/30" : "ring-transparent"
+          }`}
+        >
           <button
             ref={emojiButtonRef}
             type="button"
+            aria-label="Add an emoji"
             onClick={() => setShowEmojiPicker((prev) => !prev)}
             className={`inline-flex shrink-0 transition-colors ${showEmojiPicker ? "text-[#0B5368]" : "text-[#8A98A3] hover:text-[#20262D]"}`}
           >
             <FiSmile size={20} />
           </button>
 
+          {/* 16px on phones: anything smaller makes iOS zoom the page when the box is focused. */}
           <input
             ref={inputRef}
             type="text"
-            placeholder="Send a message..."
+            placeholder={isListening ? "Listening… start speaking" : "Send a message..."}
+            aria-label="Message"
             value={inputText}
             disabled={disabled}
-            onChange={(e) => onInputChange(e.target.value)}
+            onChange={(e) => changeText(e.target.value)}
             onKeyDown={(e) => {
               // Not while an IME is composing, or Enter would send half a word.
-              if (e.key === "Enter" && !e.nativeEvent.isComposing) onSendText();
-              if (e.key === "Escape") onEscape?.();
+              if (e.key === "Enter" && !e.nativeEvent.isComposing) sendText();
+              if (e.key === "Escape") {
+                stopTranscribing(true);
+                onEscape?.();
+              }
             }}
-            className="flex-1 min-w-0 text-sm outline-none bg-transparent placeholder:text-[#8A98A3] text-[#20262D]"
+            className="flex-1 min-w-0 text-base sm:text-sm outline-none bg-transparent placeholder:text-[#8A98A3] text-[#20262D]"
           />
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {!editing && (
               <button
                 type="button"
@@ -202,10 +243,28 @@ export function ChatInputBar({
               </button>
             )}
 
+            {/* Transcribe: speak and the words are typed into the box. */}
+            {canTranscribe && (
+              <button
+                type="button"
+                onClick={toggleTranscribe}
+                aria-label={isListening ? "Stop voice typing" : "Voice typing: speak to write your message"}
+                aria-pressed={isListening}
+                title={isListening ? "Stop voice typing" : "Voice typing"}
+                className={`flex h-7 w-7 items-center justify-center rounded-full transition-colors cursor-pointer ${
+                  isListening
+                    ? "bg-red-500 text-white animate-pulse"
+                    : "text-[#8A98A3] hover:bg-[#E9EEF2] hover:text-[#20262D]"
+                }`}
+              >
+                {isListening ? <FiSquare size={11} fill="currentColor" /> : <LuAudioLines size={18} />}
+              </button>
+            )}
+
             {inputText.trim() || editing ? (
               <button
                 type="button"
-                onClick={onSendText}
+                onClick={sendText}
                 disabled={!inputText.trim()}
                 aria-label={editing ? "Save changes" : "Send message"}
                 className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-[#0B5368] flex items-center justify-center text-white hover:bg-[#0a4a5a] transition-colors shrink-0 disabled:opacity-50"
@@ -218,9 +277,13 @@ export function ChatInputBar({
                 aria-label="Hold to record a voice note"
                 onMouseDown={(e) => {
                   e.preventDefault();
+                  stopTranscribing(true);
                   onMicStart(e.clientX);
                 }}
-                onTouchStart={(e) => onMicStart(e.touches[0].clientX)}
+                onTouchStart={(e) => {
+                  stopTranscribing(true);
+                  onMicStart(e.touches[0].clientX);
+                }}
                 className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-[#0B5368] flex items-center justify-center text-white hover:bg-[#0a4a5a] transition-colors select-none shrink-0"
               >
                 <FiMic size={13} />

@@ -9,7 +9,8 @@ import useGetSponsorshipDetailsQuery from "@spt/hooks/apiRequests/useGetSponsors
 import type { SponsorshipCode } from "@spt/hooks/apiRequests/useGetSponsorshipsQuery";
 
 import { ErrorState } from "../../home/spoilDetails/spoilDetails";
-import { LoadingState } from "../../spoil/preSpoilQuiz/components/LoadingState";
+
+import { SponsorshipDetailSkeleton } from "./SponsorshipsSkeleton";
 
 function CodeRow({ code, index }: { code: SponsorshipCode; index: number }) {
   const [copied, setCopied] = useState(false);
@@ -74,7 +75,7 @@ interface SponsorshipDetailPageProps {
 export default function SponsorshipDetailPage({ id, onBack }: SponsorshipDetailPageProps) {
   const { sponsorship, isLoading, isError, errorMessage } = useGetSponsorshipDetailsQuery(id);
 
-  if (isLoading) return <LoadingState />;
+  if (isLoading) return <SponsorshipDetailSkeleton />;
   if (isError) return <ErrorState message={errorMessage} />;
   if (!sponsorship) return <ErrorState message="Sponsorship not found." />;
 

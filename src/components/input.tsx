@@ -16,6 +16,9 @@ interface Props {
   type?: string;
   disabled?: boolean;
 
+  /** focus the field as soon as it mounts, e.g. the first field of a modal form */
+  autoFocus?: boolean;
+
   /** digits only: strips anything non-numeric as the user types */
   numericOnly?: boolean;
 
@@ -32,6 +35,7 @@ const Input: FC<Props> = ({
   placeholder,
   type = "text",
   disabled = false,
+  autoFocus = false,
   numericOnly = false,
   allowDecimal = false,
   onValueChange,
@@ -128,6 +132,7 @@ const Input: FC<Props> = ({
           autoComplete={numericOnly ? "off" : undefined}
           placeholder={placeholder}
           disabled={disabled}
+          autoFocus={autoFocus}
           value={field.value ?? ""}
           onChange={handleChange}
           onKeyDown={handleKeyDown}

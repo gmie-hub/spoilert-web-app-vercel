@@ -10,9 +10,9 @@ import {
 } from "@spt/hooks/apiRequests/useGetSponsorshipsQuery";
 
 import { ErrorState } from "../../home/spoilDetails/spoilDetails";
-import { LoadingState } from "../../spoil/preSpoilQuiz/components/LoadingState";
 
 import SponsorshipDetailPage from "./SponsorshipDetailPage";
+import { SponsorshipsSkeleton } from "./SponsorshipsSkeleton";
 
 function SponsorshipCard({ item, onClick }: { item: SponsorshipDatum; onClick: () => void }) {
   const coverImage = item.spoil?.cover_image_url;
@@ -51,7 +51,7 @@ export default function MySponsorshipsPage() {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const { sponsorships, isLoading, isError, errorMessage } = useGetSponsorshipsQuery();
 
-  if (isLoading) return <LoadingState />;
+  if (isLoading) return <SponsorshipsSkeleton />;
   if (isError) return <ErrorState message={errorMessage} />;
 
   if (selectedId !== null) {

@@ -2,26 +2,10 @@
 
 import React from "react";
 
-const TONES = {
-  base: "bg-gray-200",
-  soft: "bg-gray-100",
-  // On the tinted stats cards.
-  tint: "bg-black/5",
-};
+import Bone from "@spt/components/skeleton";
 
-interface BoneProps {
-  className?: string;
-  tone?: keyof typeof TONES;
-  rounded?: string;
-}
-
-// Grey placeholder block. Sizes below mirror MySpoilDetailView's real elements
-// (same paddings, gaps and heights) so the page doesn't jump when data lands.
-// Tone and radius are props, not extra classes, so they never clash with a default.
-const Bone = ({ className = "", tone = "base", rounded = "rounded" }: BoneProps) => (
-  <div className={`animate-pulse ${TONES[tone]} ${rounded} ${className}`} />
-);
-
+// Sizes below mirror MySpoilDetailView's real elements (same paddings, gaps and
+// heights) so the page doesn't jump when data lands.
 const MySpoilDetailSkeleton = () => (
   <div
     className="w-full min-h-screen bg-white"

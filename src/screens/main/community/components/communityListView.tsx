@@ -10,6 +10,7 @@ import { tutorTabs } from "../communityPageTypes";
 
 import CommunityCard from "./communityCard";
 import CommunitySearchBar from "./communitySearchBar";
+import { CommunityCardsSkeleton } from "./CommunitySkeleton";
 import CommunityTabs from "./communityTabs";
 
 import type { PrimaryTab, TutorTab } from "../communityPageTypes";
@@ -79,9 +80,7 @@ const CommunityListView = ({
         </div>
 
         {isLoading ? (
-          <div className="flex min-h-[200px] items-center justify-center">
-            <span className="text-gray text-lg font-medium">Loading communities...</span>
-          </div>
+          <CommunityCardsSkeleton variant="explore" />
         ) : (
           <div className="grid gap-10 sm:grid-cols-2 xl:grid-cols-4">
             {filteredExploreCommunities.map((community) => (
@@ -118,16 +117,20 @@ const CommunityListView = ({
       </div>
 
 
-      <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-4">
-        {filteredMyCommunities.map((community) => (
-          <CommunityCard
-            key={community.id}
-            community={community}
-            variant="member"
-            onClick={() => onOpenCommunity(community.id)}
-          />
-        ))}
-      </div>
+      {isLoading ? (
+        <CommunityCardsSkeleton variant="member" />
+      ) : (
+        <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-4">
+          {filteredMyCommunities.map((community) => (
+            <CommunityCard
+              key={community.id}
+              community={community}
+              variant="member"
+              onClick={() => onOpenCommunity(community.id)}
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 };
