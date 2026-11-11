@@ -25,6 +25,8 @@ const Login = () => {
   const { loginHandler, isLoading } = useLoginMutation();
   const { token, user } = useAuthStore();
 
+
+  console.log("test", 'test');
   // if we already have a token & user in store, redirect to home
   React.useEffect(() => {
     if (token && user) {
