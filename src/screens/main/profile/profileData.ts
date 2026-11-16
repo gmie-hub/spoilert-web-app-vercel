@@ -18,6 +18,8 @@ import {
   FiUser,
 } from "react-icons/fi";
 
+import { SHOW_ASSESSMENTS } from "@spt/utils/featureFlags";
+
 import type {
   MySpoilTabOption,
   ProfileDisplay,
@@ -38,7 +40,7 @@ export const mySpoilsTabOptions: MySpoilTabOption[] = [
   { id: "drafts", label: "Drafts" },
 ];
 
-export const profileNavigationGroups: ProfileNavGroup[] = [
+const allProfileNavigationGroups: ProfileNavGroup[] = [
   {
     title: "General",
     items: [
@@ -177,3 +179,14 @@ export const profileNavigationGroups: ProfileNavGroup[] = [
     ],
   },
 ];
+
+const ASSESSMENT_NAV_IDS = ["my-assessments", "assessment-created"];
+
+// The assessment items only appear in the sidebar while SHOW_ASSESSMENTS is on
+// (see src/utils/featureFlags.ts).
+export const profileNavigationGroups: ProfileNavGroup[] = SHOW_ASSESSMENTS
+  ? allProfileNavigationGroups
+  : allProfileNavigationGroups.map((group) => ({
+      ...group,
+      items: group.items.filter((item) => !ASSESSMENT_NAV_IDS.includes(item.id)),
+    }));

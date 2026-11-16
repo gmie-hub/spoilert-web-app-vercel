@@ -1,5 +1,6 @@
 import GetStarted from "@spt/components/getStarted";
 import BackToTopButton from "@spt/components/ui/backTotopBtn";
+import { SHOW_ASSESSMENTS } from "@spt/utils/featureFlags";
 
 import HomeAssessments from "./assessments/HomeAssessments";
 import FeaturedHeroSection from "./featuredHeroSection";
@@ -22,7 +23,7 @@ const HomePage = () => {
       </section>
       <InstitutionSpoils />
       <SpoilByCategory />
-      <HomeAssessments />
+      {SHOW_ASSESSMENTS && <HomeAssessments />}
       <MostSubscribe />
       <PromotedAdsCarousel />
       <SelfDev />

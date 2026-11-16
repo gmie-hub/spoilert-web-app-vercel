@@ -14,6 +14,7 @@ import Button from "@spt/components/button";
 import { ASSESSMENT_PORTAL_PATH } from "@spt/screens/main/assessmentPortal/content";
 import { useAuthStore } from "@spt/store/authStore";
 import useCreateSpoilStore from "@spt/store/createSpoilStore";
+import { SHOW_ASSESSMENTS } from "@spt/utils/featureFlags";
 
 import type { SpoilTypeOption } from "./types";
 
@@ -41,12 +42,16 @@ const CreateSpoil = () => {
         description: "Create a Spoylz with multiple lessons",
         value: "advanced" as const,
       },
-      {
-        icon: AssessmentPortalIcon,
-        title: "Assessment Portal",
-        description: "Create questions and assess students.",
-        value: "assessment" as const,
-      },
+      ...(SHOW_ASSESSMENTS
+        ? [
+            {
+              icon: AssessmentPortalIcon,
+              title: "Assessment Portal",
+              description: "Create questions and assess students.",
+              value: "assessment" as const,
+            },
+          ]
+        : []),
     ],
     [],
   );
