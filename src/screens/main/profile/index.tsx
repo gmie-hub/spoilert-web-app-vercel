@@ -52,7 +52,9 @@ const ProfileShell = ({ children }: ProfileShellProps) => {
     };
   }, [user]);
 
-  const hideSidebar = activeItem === "verify-certificate";
+  // These pages are full-width screens of their own, with no profile menu.
+  const hideSidebar =
+    activeItem === "verify-certificate" || activeItem === "assessment-created";
 
   if (hideSidebar) {
     return (

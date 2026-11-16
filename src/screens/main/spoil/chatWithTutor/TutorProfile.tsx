@@ -6,6 +6,7 @@ import Image from "next/image";
 
 import useFollowTutorMutation from "@spt/hooks/apiRequests/useFollowTutorMutation";
 
+import { PROFILE_WIDTH_CLASS } from "./layout";
 import { RelatedSpoilCard } from "./RelatedSpoilCard";
 
 import type { RelatedSpoilItem } from "./RelatedSpoilCard";
@@ -63,7 +64,7 @@ export function TutorProfile({
   const busy = isProcessing || isLoading;
 
   return (
-    <div className="w-full lg:w-[420px] lg:flex-shrink-0">
+    <div className={PROFILE_WIDTH_CLASS}>
 
       {/* Avatar + stats */}
       <div className="flex flex-col items-center text-center pb-5 border-b border-[#F1F4F7]">

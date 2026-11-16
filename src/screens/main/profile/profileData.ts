@@ -3,6 +3,8 @@ import {
   FiBarChart2,
   FiBookOpen,
   FiBookmark,
+  FiBox,
+  FiClipboard,
   FiCreditCard,
   FiGift,
   FiHelpCircle,
@@ -15,6 +17,8 @@ import {
   FiTrendingUp,
   FiUser,
 } from "react-icons/fi";
+
+import { SHOW_ASSESSMENTS } from "@spt/utils/featureFlags";
 
 import type {
   MySpoilTabOption,
@@ -36,7 +40,7 @@ export const mySpoilsTabOptions: MySpoilTabOption[] = [
   { id: "drafts", label: "Drafts" },
 ];
 
-export const profileNavigationGroups: ProfileNavGroup[] = [
+const allProfileNavigationGroups: ProfileNavGroup[] = [
   {
     title: "General",
     items: [
@@ -65,10 +69,23 @@ export const profileNavigationGroups: ProfileNavGroup[] = [
         icon: FiBookmark,
       },
       {
+        id: "my-assessments",
+        label: "My Assessments",
+        href: "/profile/my-assessments",
+        icon: FiBox,
+      },
+      {
         id: "my-spoils",
         label: "My Spoylz",
         href: "/profile/my-spoils",
         icon: FiBookOpen,
+        tutorOnly: true,
+      },
+      {
+        id: "assessment-created",
+        label: "Assessment Created",
+        href: "/profile/assessment-created",
+        icon: FiClipboard,
         tutorOnly: true,
       },
       {
@@ -162,3 +179,14 @@ export const profileNavigationGroups: ProfileNavGroup[] = [
     ],
   },
 ];
+
+const ASSESSMENT_NAV_IDS = ["my-assessments", "assessment-created"];
+
+// The assessment items only appear in the sidebar while SHOW_ASSESSMENTS is on
+// (see src/utils/featureFlags.ts).
+export const profileNavigationGroups: ProfileNavGroup[] = SHOW_ASSESSMENTS
+  ? allProfileNavigationGroups
+  : allProfileNavigationGroups.map((group) => ({
+      ...group,
+      items: group.items.filter((item) => !ASSESSMENT_NAV_IDS.includes(item.id)),
+    }));

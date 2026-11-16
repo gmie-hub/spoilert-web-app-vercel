@@ -8,7 +8,8 @@ import CongratulationsModal from "./CongratulationsModal";
 import { StartSpoilContentPanel } from "./startSpoilContentPanel";
 import { StartSpoilHeader } from "./StartSpoilHeader";
 import { StartSpoilSidebar } from "./startSpoilSidebar";
-import { LoadingState, MessageState } from "./startSpoilStates";
+import StartSpoilSkeleton from "./StartSpoilSkeleton";
+import { MessageState } from "./startSpoilStates";
 import { useStartSpoilScreen } from "./useStartSpoilScreen";
 
 interface StartSpoilPageProps {
@@ -52,7 +53,7 @@ export default function StartSpoilPage({ spoilId }: StartSpoilPageProps) {
   } = useStartSpoilScreen(spoilId);
 
   if (isLoading) {
-    return <LoadingState />;
+    return <StartSpoilSkeleton />;
   }
 
   if (isError) {
@@ -70,7 +71,11 @@ export default function StartSpoilPage({ spoilId }: StartSpoilPageProps) {
   return (
     <section className="min-h-screen bg-[#FAFAFA] px-4 py-8 sm:px-6 lg:px-20">
       <div className="mx-auto max-w-[1280px]">
-        <StartSpoilHeader community={spoil.community} spoilId={spoil.id} />
+        <StartSpoilHeader
+          community={spoil.community}
+          spoilId={spoil.id}
+          tutorId={spoil.tutor?.id ?? spoil.tutor_id}
+        />
 
         <div
           className={`mt-8 grid items-start gap-6 ${

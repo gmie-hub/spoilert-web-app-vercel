@@ -35,8 +35,9 @@ export function ReportReasonModal({
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4"
       onClick={onClose}
     >
+      {/* Scrolls inside on short screens, where all the reasons don't fit at once. */}
       <div
-        className="bg-white rounded-2xl w-full max-w-[520px] overflow-hidden shadow-xl"
+        className="bg-white rounded-2xl w-full max-w-[520px] max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between px-6 pt-6 pb-3">

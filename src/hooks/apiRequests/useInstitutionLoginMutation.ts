@@ -28,7 +28,17 @@ interface LoginResponse {
 // and admins are turned away before anything is stored.
 const INSTITUTION_ROLE = "institution";
 
-export const useInstitutionLoginMutation = () => {
+interface InstitutionLoginOptions {
+  /** Stay on the current page after logging in — used by the login modal. */
+  stayOnPage?: boolean;
+  /** Runs once the session has been saved. */
+  onSuccess?: () => void;
+}
+
+export const useInstitutionLoginMutation = ({
+  stayOnPage = false,
+  onSuccess,
+}: InstitutionLoginOptions = {}) => {
   const router = useRouter();
 
   const login = async (payload: Payload): Promise<LoginResponse> => {
@@ -61,9 +71,10 @@ export const useInstitutionLoginMutation = () => {
       }
 
       useAuthStore.getState().setAuth({ user, token: response.data.token });
+      onSuccess?.();
 
       toast.success("Logged in successfully 🎉");
-      router.push("/institution/dashboard");
+      if (!stayOnPage) router.push("/institution/dashboard");
     } catch (error: any) {
       const errorMessage =
         error?.response?.data?.error ||

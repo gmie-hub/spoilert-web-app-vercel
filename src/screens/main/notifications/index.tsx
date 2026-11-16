@@ -19,7 +19,8 @@ import { getErrorMessage } from "@spt/utils/error";
 import { resolveNotificationRoute } from "@spt/utils/notificationRoute";
 
 import { ErrorState } from "../home/spoilDetails/spoilDetails";
-import { LoadingState } from "../spoil/preSpoilQuiz/components/LoadingState";
+
+import NotificationsSkeleton from "./NotificationsSkeleton";
 
 const formatDate = (iso: string) => {
   const date = new Date(iso);
@@ -50,7 +51,7 @@ const NotificationsPage: FC = () => {
     useClearNotificationsMutation();
 
   if (isLoading) {
-    return <LoadingState />;
+    return <NotificationsSkeleton />;
   }
 
   if (isError) {

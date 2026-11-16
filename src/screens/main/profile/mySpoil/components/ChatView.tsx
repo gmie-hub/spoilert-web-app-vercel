@@ -6,9 +6,9 @@ import { FiArrowLeft } from "react-icons/fi";
 import useGetEnrolledLearnersQuery from "@spt/hooks/apiRequests/useGetEnrolledLearnersQuery";
 import useChatConversation from "@spt/hooks/chat/useChatConversation";
 import useChatUser, { useChatParticipant } from "@spt/hooks/chat/useChatUser";
-import { LoadingState } from "@spt/screens/main/spoil/preSpoilQuiz/components/LoadingState";
 
 import { ChatFooterNotice, ChatPanel } from "./chatView/ChatPanel";
+import { ChatViewSkeleton } from "./chatView/ChatViewSkeleton";
 
 interface Props {
   spoilId: number;
@@ -30,7 +30,7 @@ export default function ChatView({ spoilId, enrollmentId }: Props) {
   const learner = useChatParticipant(person);
   const chat = useChatConversation(me, learner);
 
-  if (isLoading) return <LoadingState />;
+  if (isLoading) return <ChatViewSkeleton />;
 
   const enrolledLearnersHref = `/my-spoils/${spoilId}/enrolled-learners`;
   const progressHref = `${enrolledLearnersHref}/${enrollmentId}`;

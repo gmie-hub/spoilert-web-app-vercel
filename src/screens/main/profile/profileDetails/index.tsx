@@ -12,9 +12,9 @@ import useProfileDetailsQuery from "@spt/hooks/apiRequests/useProfileDetailsQuer
 import { getErrorMessage } from "@spt/utils/error";
 
 import { ErrorState } from "../../home/spoilDetails/spoilDetails";
-import { LoadingState } from "../../spoil/preSpoilQuiz/components/LoadingState";
 
 import EditProfileForm from "./EditProfileForm";
+import ProfileDetailsSkeleton from "./ProfileDetailsSkeleton";
 
 
 const ProfileDetailsSection = () => {
@@ -40,7 +40,7 @@ const ProfileDetailsSection = () => {
   };
 
   if (isLoading) {
-    return <LoadingState />;
+    return <ProfileDetailsSkeleton />;
   }
   if (isError) {
     return <ErrorState message={getErrorMessage(error)} />;

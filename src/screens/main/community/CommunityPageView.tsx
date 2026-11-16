@@ -3,13 +3,13 @@
 import { useEffect, useRef } from "react";
 
 import { ErrorState } from "../home/spoilDetails/spoilDetails";
-import { LoadingState } from "../spoil/preSpoilQuiz/components/LoadingState";
 
 import CommunityCard from "./components/communityCard";
 import CommunityDetailView from "./components/communityDetailView";
 import CommunityFilterModal from "./components/communityFilterModal";
 import CommunityListView from "./components/communityListView";
 import CommunitySearchBar from "./components/communitySearchBar";
+import { CommunityCardsSkeleton } from "./components/CommunitySkeleton";
 import CommunityTabs from "./components/communityTabs";
 
 import type { CommunityCardItem, CommunityProfile } from "./communityTypes";
@@ -140,7 +140,7 @@ const CommunityPageView = (props: Props) => {
                   />
                 </div>
                 {communitiesLoading ? (
-                  <LoadingState />
+                  <CommunityCardsSkeleton variant="explore" />
                 ) : (
                   <div className="grid gap-10 sm:grid-cols-2 xl:grid-cols-4">
                     {filteredExploreCommunities.map((community: CommunityCardItem) => (

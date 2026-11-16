@@ -12,6 +12,8 @@ import useGetSpoilDetailsQuery from "@spt/hooks/apiRequests/useGetSpoilDetailsQu
 import { getSpoilDetailsHref } from "@spt/utils/spoilRoutes";
 import type { SpoilDetailsData } from "@spt/utils/spoils";
 
+import SpoilOverviewSkeleton from "./SpoilOverviewSkeleton";
+
 interface SpoilOverviewProps {
   spoilId: number | string;
 }
@@ -30,20 +32,6 @@ const getTutorInitials = (spoil: SpoilDetailsData) => {
 
   return `${firstInitial}${lastInitial}`.toUpperCase() || "NA";
 };
-
-const LoadingState = () => (
-  <section className="min-h-screen bg-[#F8F8F8] px-4 py-8 sm:px-6 lg:px-16">
-    <div className="mx-auto max-w-[1100px]">
-      <div className="mb-10 h-6 w-20 animate-pulse rounded bg-gray-200" />
-      <div className="mx-auto max-w-[640px] rounded-3xl border border-[#E9E9E9] bg-white p-8">
-        <div className="h-7 w-40 animate-pulse rounded bg-gray-200" />
-        <div className="mt-6 h-40 animate-pulse rounded-2xl bg-gray-100" />
-        <div className="mt-6 h-20 animate-pulse rounded bg-gray-100" />
-        <div className="mt-8 h-12 animate-pulse rounded-2xl bg-gray-200" />
-      </div>
-    </div>
-  </section>
-);
 
 const ErrorState = ({ message }: { message: string }) => (
   <section className="min-h-screen bg-[#F8F8F8] px-4 py-8 sm:px-6 lg:px-16">
@@ -71,7 +59,7 @@ export default function SpoilOverview({ spoilId }: SpoilOverviewProps) {
     useGetSpoilDetailsQuery(spoilId);
 
   if (isLoading) {
-    return <LoadingState />;
+    return <SpoilOverviewSkeleton />;
   }
 
   if (isError) {

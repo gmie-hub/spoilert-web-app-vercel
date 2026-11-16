@@ -4,6 +4,8 @@ import Image from "next/image";
 import { FiChevronRight } from "react-icons/fi";
 
 import HeroFallback from "@spt/assets/icons/heroimage1.svg";
+import Bone, { BoneLine } from "@spt/components/skeleton";
+import UnreadBadge from "@spt/components/unreadBadge";
 
 interface Props {
   title: string;
@@ -38,24 +40,26 @@ export function SpoilChatRow({ title, coverImageUrl, subtitle, unread, onClick }
         </p>
       </div>
 
-      {unread > 0 && (
-        <span className="min-w-[22px] h-[22px] rounded-full bg-[#0B5368] text-white text-[11px] font-bold flex items-center justify-center px-1.5 shrink-0">
-          {unread > 99 ? "99+" : unread}
-        </span>
-      )}
+      <UnreadBadge count={unread} />
       <FiChevronRight size={18} className="text-[#C4C4C4] shrink-0" />
     </button>
   );
 }
 
+/** Same shell as SpoilChatRow: cover, title + subtitle lines, chevron. */
 export function SpoilChatRowSkeleton() {
   return (
-    <div className="flex items-center gap-4 py-4 border-b border-[#F1F4F7]">
-      <div className="w-[60px] h-[60px] rounded-xl bg-gray-200 animate-pulse shrink-0" />
-      <div className="flex-1 space-y-2">
-        <div className="h-4 w-2/3 rounded bg-gray-200 animate-pulse" />
-        <div className="h-3 w-1/3 rounded bg-gray-100 animate-pulse" />
+    <div className="flex items-center gap-4 py-4 border-b border-[#F1F4F7] last:border-0">
+      <Bone className="w-[60px] h-[60px] shrink-0" rounded="rounded-xl" />
+
+      <div className="flex-1 min-w-0">
+        {/* Title (text-sm) */}
+        <BoneLine line="h-5" bar="h-3.5" width="w-2/3" tone="base" />
+        {/* Subtitle (text-xs, mt-1) */}
+        <BoneLine line="h-4" bar="h-3" width="w-1/3" className="mt-1" />
       </div>
+
+      <Bone className="h-[18px] w-[18px] shrink-0" tone="soft" />
     </div>
   );
 }

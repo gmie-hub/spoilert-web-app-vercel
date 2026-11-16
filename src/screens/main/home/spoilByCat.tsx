@@ -10,8 +10,7 @@ import Button from "@spt/components/button";
 import WebsiteSection from "@spt/components/websiteSection";
 import { useGetAllCategoriesQuery } from "@spt/hooks/apiRequests/useGetAllCategoriesQuery";
 
-import { LoadingState } from "../spoil/startSpoilStates";
-
+import CategorySliderSkeleton from "./CategorySliderSkeleton";
 import { ErrorState } from "./spoilDetails/spoilDetails";
 
 const AUTO_SLIDE_INTERVAL = 4000;
@@ -75,7 +74,7 @@ const SpoilByCategory = () => {
           </div>
 
           {/* LOADING STATE */}
-          {isLoading && <LoadingState />}
+          {isLoading && <CategorySliderSkeleton />}
 
           {/* ERROR STATE */}
           {isError && categoryErrorMessage && (

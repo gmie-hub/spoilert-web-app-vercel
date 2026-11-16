@@ -3,9 +3,9 @@
 import { useGetBookmarksQuery } from "@spt/hooks/apiRequests/useGetBookmarksQuery";
 
 import { ErrorState } from "../../home/spoilDetails/spoilDetails";
-import { LoadingState } from "../../spoil/preSpoilQuiz/components/LoadingState";
 
 import BookmarkCard from "./BookmarkCard";
+import BookmarksSkeleton from "./BookmarksSkeleton";
 
 export default function MyBookmarksPage() {
   const { data: bookmarks, isLoading, isError, errorMessage } = useGetBookmarksQuery();
@@ -20,7 +20,7 @@ export default function MyBookmarksPage() {
       </h2>
 
       {isLoading ? (
-        <LoadingState />
+        <BookmarksSkeleton />
       ) : isError ? (
         <ErrorState message={errorMessage} />
       ) : (

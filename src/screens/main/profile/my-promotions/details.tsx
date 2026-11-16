@@ -9,9 +9,9 @@ import { FiChevronLeft } from "react-icons/fi";
 import useGetPromotionDetailsQuery from "@spt/hooks/apiRequests/useGetPromotionDetailsQuery";
 
 import { ErrorState } from "../../home/spoilDetails/spoilDetails";
-import { LoadingState } from "../../spoil/preSpoilQuiz/components/LoadingState";
 
 import PromotionMetrics from "./PromotionMetrics";
+import { PromotionDetailsSkeleton } from "./PromotionsSkeleton";
 
 function formatTimeLeft(endDate: string): string {
   const diff = new Date(endDate).getTime() - Date.now();
@@ -99,7 +99,7 @@ export default function PromotionDetailsPage() {
 
       {tab === "overview" ? (
         isLoading ? (
-          <LoadingState />
+          <PromotionDetailsSkeleton />
         ) : isError ? (
           <ErrorState message={errorMessage} />
         ) : !promotion ? (

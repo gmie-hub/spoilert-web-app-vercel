@@ -7,6 +7,7 @@ import toast from "react-hot-toast";
 import { useAuthStore } from "@spt/store/authStore";
 import { ApiErrorResponse } from "@spt/types/error";
 import api from "@spt/utils/apiClient";
+import { takePostAuthRedirect } from "@spt/utils/postAuthRedirect";
 
 import type { AxiosError } from "axios";
 import type { FormikValues } from "formik";
@@ -27,7 +28,21 @@ interface LoginResponse {
 
 const BLOCKED_ROLES = ["admin", "super-admin"];
 
-export const useLoginMutation = () => {
+interface LoginOptions {
+  /**
+   * Stay on the current page after logging in instead of going home — used by
+   * the login modal, which opens over whatever the user was doing. Institution
+   * accounts still go to their dashboard, as they have no learner pages.
+   */
+  stayOnPage?: boolean;
+  /** Runs once the session has been saved. */
+  onSuccess?: () => void;
+}
+
+export const useLoginMutation = ({
+  stayOnPage = false,
+  onSuccess,
+}: LoginOptions = {}) => {
     const router = useRouter();
   
   const login = async (payload: Payload): Promise<LoginResponse> => {
@@ -59,12 +74,20 @@ export const useLoginMutation = () => {
         }
 
         useAuthStore.getState().setAuth({ user, token }); // save to Zustand
+        onSuccess?.();
       }
       toast.success("Logged in successfully 🎉");
 
-      // Redirect after login — institutions go to their dashboard, everyone else home
+      // Redirect after login — institutions go to their dashboard, everyone else
+      // back to where they were headed (an assessment link), or home
       const role = String(response.data?.user?.role).toLowerCase();
-      router.push(role === "institution" ? "/institution/dashboard" : "/");
+      if (role === "institution") {
+        takePostAuthRedirect();
+        router.push("/institution/dashboard");
+        return;
+      }
+      if (stayOnPage) return;
+      router.push(takePostAuthRedirect() ?? "/");
     } catch (error: any) {
       const errorMessage =
         error?.response?.data?.error ||

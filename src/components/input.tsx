@@ -5,6 +5,7 @@ import { ChangeEvent, FC, KeyboardEvent, useState } from "react";
 import { useFormikContext } from "formik";
 import { useField } from "formik";
 import Image from "next/image";
+import { FiInfo } from "react-icons/fi";
 
 import EyeIcon from "@spt/assets/icons/eye-slash.svg";
 import EyeOpenIcon from "@spt/assets/icons/eye.svg";
@@ -15,6 +16,12 @@ interface Props {
   placeholder?: string;
   type?: string;
   disabled?: boolean;
+
+  /** a short note under the field, e.g. why it can't be edited */
+  hint?: string;
+
+  /** focus the field as soon as it mounts, e.g. the first field of a modal form */
+  autoFocus?: boolean;
 
   /** digits only: strips anything non-numeric as the user types */
   numericOnly?: boolean;
@@ -32,6 +39,8 @@ const Input: FC<Props> = ({
   placeholder,
   type = "text",
   disabled = false,
+  hint,
+  autoFocus = false,
   numericOnly = false,
   allowDecimal = false,
   onValueChange,
@@ -109,7 +118,13 @@ const Input: FC<Props> = ({
 
   return (
     <div className="flex flex-col gap-1">
-      <label className="text-sm font-medium text-gray-700">{label}</label>
+      <label
+        className={`text-sm font-medium ${
+          disabled ? "text-gray-500" : "text-gray-700"
+        }`}
+      >
+        {label}
+      </label>
 
       <div className="relative">
         <input
@@ -128,15 +143,16 @@ const Input: FC<Props> = ({
           autoComplete={numericOnly ? "off" : undefined}
           placeholder={placeholder}
           disabled={disabled}
+          autoFocus={autoFocus}
           value={field.value ?? ""}
           onChange={handleChange}
           onKeyDown={handleKeyDown}
           className={`
-            h-12 w-full px-3 rounded-lg border outline-none text-sm bg-[#FBFBFB]
+            h-12 w-full px-3 rounded-lg border outline-none text-sm
             placeholder:text-gray-400
             [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none
             ${hasError ? "border-red-500" : "border-gray-200"}
-            ${disabled && "bg-gray-100 cursor-not-allowed"}
+            ${disabled ? "bg-gray-200 text-gray-500 cursor-not-allowed" : "bg-[#FBFBFB]"}
           `}
         />
 
@@ -162,6 +178,13 @@ const Input: FC<Props> = ({
 
       {/* Formik error lives here only */}
       {hasError && <p className="text-xs text-red-500">{meta.error}</p>}
+
+      {hint && (
+        <p className="flex items-start gap-1.5 text-xs text-gray-500">
+          <FiInfo aria-hidden="true" className="mt-0.5 shrink-0 text-sm" />
+          {hint}
+        </p>
+      )}
     </div>
   );
 };

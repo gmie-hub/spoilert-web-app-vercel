@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FiArrowLeft, FiMoreVertical } from "react-icons/fi";
+import { FiArrowLeft, FiMoreVertical, FiUser } from "react-icons/fi";
 
 import ArrowRightIcon from "@spt/assets/icons/arrow-right.svg";
 // import CommunityIcon from "@spt/assets/icons/community.svg";
@@ -19,9 +19,18 @@ import {
   ChatFooterNotice,
   ChatPanel,
 } from "@spt/screens/main/profile/mySpoil/components/chatView/ChatPanel";
-import { LoadingState } from "@spt/screens/main/spoil/preSpoilQuiz/components/LoadingState";
 
+import ChatWithTutorSkeleton from "./chatWithTutor/ChatWithTutorSkeleton";
 import { ClearChatModal } from "./chatWithTutor/ClearChatModal";
+import {
+  CHAT_PANEL_CLASS,
+  COLUMNS_CLASS,
+  INNER_CLASS,
+  PAGE_CLASS,
+  PROFILE_OVERLAY_CLOSED_CLASS,
+  PROFILE_OVERLAY_OPEN_CLASS,
+  TOP_BAR_CLASS,
+} from "./chatWithTutor/layout";
 import { ReportConfirmModal, ReportReasonModal } from "./chatWithTutor/ReportModals";
 import { TutorProfile } from "./chatWithTutor/TutorProfile";
 
@@ -39,6 +48,8 @@ export default function ChatWithTutor({ spoilId }: Props) {
 
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  // Phones and tablets show the chat full screen; the tutor's profile opens over it.
+  const [profileOpen, setProfileOpen] = useState(false);
 
   const [reportStep, setReportStep] = useState<ReportStep>(null);
   const [selectedReason, setSelectedReason] = useState("");
@@ -73,7 +84,14 @@ export default function ChatWithTutor({ spoilId }: Props) {
   const closeReport = () => { setReportStep(null); setSelectedReason(""); setReportDesc(""); };
   const openReport = () => { setMenuOpen(false); setReportStep("reason"); };
 
-  if (isLoading) return <LoadingState />;
+  // With the profile open over the chat, "Back" closes it instead of leaving the page.
+  const handleBack = () => {
+    const isLaptop = window.matchMedia("(min-width: 1024px)").matches;
+    if (profileOpen && !isLaptop) setProfileOpen(false);
+    else router.back();
+  };
+
+  if (isLoading) return <ChatWithTutorSkeleton />;
   if (!spoil) return null;
 
   const tutor = spoil?.tutor;
@@ -100,58 +118,50 @@ export default function ChatWithTutor({ spoilId }: Props) {
   }
 
   return (
-    <section className="min-h-screen bg-[#FAFAFA] px-4 py-8 sm:px-6 lg:px-20">
-      <div className="mx-auto max-w-[1280px]">
+    <section className={PAGE_CLASS}>
+      <div className={INNER_CLASS}>
 
-        {/* Top bar */}
-        <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
-          <div className="flex flex-wrap items-center gap-2 text-sm text-[#5F6368]">
+        {/* Top bar. On phones only "Back" and the current page are shown, so it stays on one line. */}
+        <div className={TOP_BAR_CLASS}>
+          <div className="flex min-w-0 items-center gap-2 text-sm text-[#5F6368]">
             <button
               type="button"
-              onClick={() => router.back()}
-              className="inline-flex items-center gap-2 font-medium text-[#0C4A5C]"
+              onClick={handleBack}
+              className="inline-flex shrink-0 cursor-pointer items-center gap-2 font-medium text-[#0C4A5C]"
             >
               <FiArrowLeft size={17} /> Back
             </button>
-            <span className="h-5 w-px bg-[#D9D9D9]" />
-            <Link href="/" className="underline underline-offset-2">Homepage</Link>
-            <span>/</span>
-            <Link href={`/spoil/${spoilId}/start`} className="underline underline-offset-2">Spoil Content</Link>
-            <span>/</span>
-            <span className="text-[#20262D]">Chat With Tutor</span>
+            <span className="h-5 w-px shrink-0 bg-[#D9D9D9]" />
+            <Link href="/" className="hidden shrink-0 underline underline-offset-2 md:inline">Homepage</Link>
+            <span className="hidden md:inline">/</span>
+            <Link
+              href={`/spoil/${spoilId}/start`}
+              className="hidden shrink-0 underline underline-offset-2 sm:inline"
+            >
+              Spoil Content
+            </Link>
+            <span className="hidden sm:inline">/</span>
+            <span className="truncate font-medium text-[#20262D] lg:hidden">
+              {profileOpen ? "Tutor Profile" : "Chat With Tutor"}
+            </span>
+            <span className="hidden truncate text-[#20262D] lg:inline">Chat With Tutor</span>
           </div>
           <Button
             variant="darkBlue"
-            className="gap-2 rounded-[14px] px-5 py-3 text-sm"
+            className="shrink-0 gap-2 rounded-[12px] px-3.5 py-2 text-sm whitespace-nowrap sm:px-5 sm:py-3 lg:rounded-[14px]"
             iconRight={<Image src={ArrowRightIcon} alt="" width={16} height={16} />}
             onClick={() => router.push("/community")}
           >
-            View Community
+            <span className="sm:hidden">Community</span>
+            <span className="hidden sm:inline">View Community</span>
           </Button>
         </div>
 
-        {/* Two-column layout */}
-        <div className="flex flex-col lg:flex-row gap-6 items-start">
+        {/* The chat first (so phones open straight onto it), the tutor's profile beside or below it */}
+        <div className={COLUMNS_CLASS}>
 
-          {/* Left: Tutor profile */}
-          <TutorProfile
-            tutorId={tutor.id}
-            tutorName={tutorName}
-            tutorAvatar={tutorAvatar}
-            tutorInitial={tutorInitial}
-            spoilsCreated={tutor.total_spoils_created ?? null}
-            expertise={expertise}
-            followersCount={tutor.followers_count ?? null}
-            isFollowing={tutor.is_following ?? false}
-            isReported={tutor.is_reported ?? false}
-            description={tutor?.profile?.bio ?? null}
-            relatedSpoils={relatedSpoils}
-            onReport={openReport}
-            onFollowSuccess={refetch}
-          />
-
-          {/* Right: Chat panel — fixed height so the thread scrolls and the composer stays in view */}
-          <div className="flex-1 w-full border border-[#E9EEF2] rounded-2xl flex flex-col overflow-hidden bg-white h-[calc(100svh-180px)] min-h-[460px] sm:h-[600px] lg:h-[calc(100vh-220px)]">
+          {/* Chat panel — sized to the screen so the thread scrolls and the composer stays in view */}
+          <div className={CHAT_PANEL_CLASS}>
             {tutorParticipant && (
               <ChatPanel
                 key={tutorParticipant.id}
@@ -162,14 +172,27 @@ export default function ChatWithTutor({ spoilId }: Props) {
               <div className="relative shrink-0" ref={menuRef}>
                 <button
                   type="button"
+                  aria-label="Chat options"
+                  aria-expanded={menuOpen}
                   onClick={() => setMenuOpen((o) => !o)}
-                  className=" cursor-pointer p-2 rounded-full hover:bg-[#F5F6F8] transition-colors text-[#8A98A3] hover:text-[#20262D]"
+                  className="cursor-pointer p-2 rounded-full hover:bg-[#F5F6F8] transition-colors text-[#8A98A3] hover:text-[#20262D]"
                 >
                   <FiMoreVertical size={18} />
                 </button>
 
                 {menuOpen && (
-                  <div className="absolute right-0 top-full mt-1 w-44 bg-white rounded-xl shadow-lg border border-[#F1F4F7] overflow-hidden z-20">
+                  <div className="absolute right-0 top-full mt-1 w-48 bg-white rounded-xl shadow-lg border border-[#F1F4F7] overflow-hidden z-20">
+                    {/* The profile sits beside the chat on laptops; elsewhere it opens over it. */}
+                    <button
+                      type="button"
+                      onClick={() => { setMenuOpen(false); setProfileOpen(true); }}
+                      className="w-full flex items-center gap-3 px-4 py-3 text-sm text-[#20262D] hover:bg-[#F8FAFB] transition-colors border-b border-[#F1F4F7] lg:hidden"
+                    >
+                      <span className="text-[#8A98A3]">
+                        <FiUser size={16} />
+                      </span>
+                      Tutor Profile
+                    </button>
                     <button
                       type="button"
                       onClick={() => { setMenuOpen(false); setClearChatStep("confirm"); }}
@@ -204,6 +227,25 @@ export default function ChatWithTutor({ spoilId }: Props) {
                 }
               />
             )}
+          </div>
+
+          {/* Tutor profile */}
+          <div className={profileOpen ? PROFILE_OVERLAY_OPEN_CLASS : PROFILE_OVERLAY_CLOSED_CLASS}>
+            <TutorProfile
+              tutorId={tutor.id}
+              tutorName={tutorName}
+              tutorAvatar={tutorAvatar}
+              tutorInitial={tutorInitial}
+              spoilsCreated={tutor.total_spoils_created ?? null}
+              expertise={expertise}
+              followersCount={tutor.followers_count ?? null}
+              isFollowing={tutor.is_following ?? false}
+              isReported={tutor.is_reported ?? false}
+              description={tutor?.profile?.bio ?? null}
+              relatedSpoils={relatedSpoils}
+              onReport={openReport}
+              onFollowSuccess={refetch}
+            />
           </div>
         </div>
       </div>

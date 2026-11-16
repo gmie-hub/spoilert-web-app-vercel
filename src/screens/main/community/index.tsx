@@ -10,7 +10,6 @@ import useGetUserCommunitiesQuery from "@spt/hooks/apiRequests/useGetUserCommuni
 import { useAuthStore } from "@spt/store/authStore";
 
 import { ErrorState } from "../home/spoilDetails/spoilDetails";
-import { LoadingState } from "../spoil/preSpoilQuiz/components/LoadingState";
 
 import { type CommunityFilterValue } from "./communityData";
 // detailCommunity fixture removed — use live API data only
@@ -22,6 +21,7 @@ import {
   tutorTabs,
 } from "./communityPageTypes";
 import CommunityPageView from "./CommunityPageView";
+import { CommunityPageSkeleton } from "./components/CommunitySkeleton";
 import { mapToCard, mapToProfile } from "./mappers";
 
 import type { CommunityCardItem, CommunityProfile } from "./communityTypes";
@@ -315,7 +315,7 @@ const CommunityPage = () => {
       : communitiesErrorMessage;
 
   if (activeIsLoading) {
-    return <LoadingState />;
+    return <CommunityPageSkeleton activePrimaryTab={activePrimaryTab} />;
   }
 
   if (activeIsError) {

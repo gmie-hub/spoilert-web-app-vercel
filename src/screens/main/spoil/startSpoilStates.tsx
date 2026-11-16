@@ -1,17 +1,5 @@
 "use client";
 
-export const LoadingState = () => (
-  <section className="min-h-screen bg-[#FAFAFA] px-4 py-8 sm:px-6 lg:px-20">
-    <div className="mx-auto max-w-[1280px]">
-      <div className="h-6 w-72 animate-pulse rounded bg-gray-200" />
-      <div className="mt-8 grid gap-6 lg:grid-cols-[300px_minmax(0,1fr)]">
-        <div className="h-[640px] animate-pulse rounded-[24px] bg-white" />
-        <div className="h-[640px] animate-pulse rounded-[24px] bg-white" />
-      </div>
-    </div>
-  </section>
-);
-
 export const MessageState = ({
   message,
   tone = "default",

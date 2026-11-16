@@ -8,7 +8,8 @@ import { useRouter } from "next/navigation";
 import useGetPromotionsQuery from "@spt/hooks/apiRequests/useGetPromotionsQuery";
 
 import { ErrorState } from "../../home/spoilDetails/spoilDetails";
-import { LoadingState } from "../../spoil/preSpoilQuiz/components/LoadingState";
+
+import { PromotionsSkeleton } from "./PromotionsSkeleton";
 
 function formatTimeLeft(endDate: string): string {
   const diff = new Date(endDate).getTime() - Date.now();
@@ -88,7 +89,7 @@ export default function MyPromotionsPage() {
         </button>
       </div>
       {isLoading ? (
-        <LoadingState />
+        <PromotionsSkeleton />
       ) : isError ? (
         <ErrorState message={errorMessage} />
       ) : currentList.length === 0 ? (

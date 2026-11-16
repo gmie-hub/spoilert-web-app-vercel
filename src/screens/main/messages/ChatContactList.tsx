@@ -2,6 +2,7 @@
 
 import { FiSearch } from "react-icons/fi";
 
+import UnreadBadge from "@spt/components/unreadBadge";
 import { ChatAvatar } from "@spt/screens/main/profile/mySpoil/components/chatView/ChatAvatar";
 
 import type { ChatTab, Contact } from "./chatData";
@@ -80,11 +81,7 @@ export function ChatContactList({
                 {allContactsCount}
               </span>
             )}
-            {tab === "unread" && unreadCount > 0 && (
-              <span className="min-w-[20px] h-5 rounded-full bg-[#0B5368] text-white text-[10px] font-bold flex items-center justify-center px-1">
-                {unreadCount}
-              </span>
-            )}
+            {tab === "unread" && <UnreadBadge count={unreadCount} />}
             {chatTab === tab && (
               <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-[#0B5368]" />
             )}
@@ -164,11 +161,7 @@ export function ChatContactList({
                       )}
                       {contact.lastMessage}
                     </p>
-                    {contact.unread > 0 && (
-                      <span className="min-w-[20px] h-5 rounded-full bg-[#0B5368] text-white text-[10px] font-bold flex items-center justify-center px-1 shrink-0">
-                        {contact.unread > 99 ? "99+" : contact.unread}
-                      </span>
-                    )}
+                    <UnreadBadge count={contact.unread} />
                   </div>
                 </div>
               </button>

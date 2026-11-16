@@ -26,7 +26,6 @@ import { getSpoilEditHref, resetSpoilEditorDraft } from "@spt/utils/spoilEditor"
 import { getSpoilDetailsHref, getSpoilOverviewHref } from "@spt/utils/spoilRoutes";
 
 import HStack from "../../../../components/hstack";
-import { LoadingState } from "../../spoil/preSpoilQuiz/components/LoadingState";
 
 import BuySpoilPaymentModal, {
   type RedeemedSpoil,
@@ -40,6 +39,7 @@ import {
   getTutorInitials,
   getTutorName,
 } from "./spoilDetails.helpers";
+import SpoilDetailsSkeleton from "./SpoilDetailsSkeleton";
 import { SpoilMobileCTA, SpoilPricingCard } from "./SpoilPricingCard";
 import SponsorSpoilModal from "./SponsorSpoilModal";
 
@@ -84,7 +84,7 @@ const SpoilDetails: React.FC<SpoilDetailsProps> = ({ spoilId }) => {
   } = useGetSpoilDetailsQuery(spoilId);
 
   if (isLoading) {
-    return <LoadingState />;
+    return <SpoilDetailsSkeleton />;
   }
 
   if (isError) {
