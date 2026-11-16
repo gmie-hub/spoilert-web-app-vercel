@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 
 import { ErrorMessage, Field, Form, Formik } from "formik";
 // import Image from "next/image";
@@ -14,13 +14,30 @@ import Input from "@spt/components/input";
 import RecaptchaField from "@spt/components/recaptchaField";
 import Stack from "@spt/components/stack";
 import { useSignupMutation } from "@spt/hooks/apiRequests/useSignupMutation";
+import {
+  authHref,
+  rememberPostAuthRedirect,
+} from "@spt/utils/postAuthRedirect";
 import { validations } from "@spt/utils/validation";
 
 import type ReCAPTCHA from "react-google-recaptcha";
 
-const SignUp = () => {
+interface SignUpProps {
+  /** The email an assessment invitation was sent to; the field is then locked to it. */
+  invitedEmail?: string | null;
+  /** An address on this site to return to once the account is ready, e.g. the assessment. */
+  next?: string | null;
+}
+
+const SignUp = ({ invitedEmail = null, next = null }: SignUpProps) => {
   const { signupHandler, isLoading } = useSignupMutation();
   const recaptchaRef = useRef<ReCAPTCHA>(null);
+
+  // Sign-up carries on through email verification before the login, so the way
+  // back is kept for the tab rather than passed page to page.
+  useEffect(() => {
+    if (next) rememberPostAuthRedirect(next);
+  }, [next]);
 
   const validationSchema = object().shape({
     firstName: validations.firstName,
@@ -48,7 +65,7 @@ const SignUp = () => {
             firstName: "",
             lastName: "",
             username: "",
-            email: "",
+            email: invitedEmail ?? "",
             password: "",
             agreeToTerms: false, // ✅ REQUIRED
             recaptcha: "",
@@ -70,7 +87,17 @@ const SignUp = () => {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                 <Input name="username" label="Username" />
-                <Input name="email" type="email" label="Email Address" />
+                <Input
+                  name="email"
+                  type="email"
+                  label="Email Address"
+                  disabled={Boolean(invitedEmail)}
+                  hint={
+                    invitedEmail
+                      ? "This email is linked to your assessment invitation"
+                      : undefined
+                  }
+                />
               </div>
 
               <Input name="password" type="password" label="Password" />
@@ -121,7 +148,10 @@ const SignUp = () => {
         <p className="mx-auto text-center text-sm sm:text-md text-gray-500">
           Already have an account?{" "}
           <Link
-            href="/auth/signin"
+            href={authHref("/auth/signin", {
+              next: next ?? undefined,
+              email: invitedEmail,
+            })}
             className="font-medium text-[var(--color-yellow)] hover:underline"
           >
             Log in

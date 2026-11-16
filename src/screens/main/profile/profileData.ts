@@ -3,6 +3,8 @@ import {
   FiBarChart2,
   FiBookOpen,
   FiBookmark,
+  FiBox,
+  FiClipboard,
   FiCreditCard,
   FiGift,
   FiHelpCircle,
@@ -65,10 +67,23 @@ export const profileNavigationGroups: ProfileNavGroup[] = [
         icon: FiBookmark,
       },
       {
+        id: "my-assessments",
+        label: "My Assessments",
+        href: "/profile/my-assessments",
+        icon: FiBox,
+      },
+      {
         id: "my-spoils",
         label: "My Spoylz",
         href: "/profile/my-spoils",
         icon: FiBookOpen,
+        tutorOnly: true,
+      },
+      {
+        id: "assessment-created",
+        label: "Assessment Created",
+        href: "/profile/assessment-created",
+        icon: FiClipboard,
         tutorOnly: true,
       },
       {

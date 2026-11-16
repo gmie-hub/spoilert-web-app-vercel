@@ -1,10 +1,13 @@
 
+import AssessmentCreatedPage from "./assessment-created";
+import TutorOnly from "./assessment-created/TutorOnly";
 import ChangePasswordPage from "./change-password";
 import ManageBankAccount from "./components/ManageBankAccount";
 import ProfilePlaceholderPage from "./components/profilePlaceholderPage";
 import CustomerSupportPage from "./customer-support";
 import EarningsBreakdownPage from "./earnings-breakdown";
 import FAQ from "./faqs/index";
+import MyAssessmentsPage from "./my-assessments";
 import MyBookmarksPage from "./my-bookmarks";
 import MyPromotionsPage from "./my-promotions";
 import MySponsorshipsPage from "./my-sponsorships";
@@ -33,6 +36,14 @@ const ProfileSectionContent = ({ section }: ProfileSectionContentProps) => {
     return <MySpoilsSection />;
   }
 
+  if (section === "assessment-created") {
+    return (
+      <TutorOnly>
+        <AssessmentCreatedPage />
+      </TutorOnly>
+    );
+  }
+
   if (section === "spoil-stats") {
     return <SpoilStatsPage />;
   }
@@ -43,6 +54,10 @@ const ProfileSectionContent = ({ section }: ProfileSectionContentProps) => {
 
   if (section === "my-bookmarks") {
     return <MyBookmarksPage />;
+  }
+
+  if (section === "my-assessments") {
+    return <MyAssessmentsPage />;
   }
 
   if (section === "change-password") {

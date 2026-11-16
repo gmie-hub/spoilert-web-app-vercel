@@ -7,6 +7,7 @@ import toast from "react-hot-toast";
 import { useAuthStore } from "@spt/store/authStore";
 import { ApiErrorResponse } from "@spt/types/error";
 import api from "@spt/utils/apiClient";
+import { takePostAuthRedirect } from "@spt/utils/postAuthRedirect";
 
 import type { AxiosError } from "axios";
 import type { FormikValues } from "formik";
@@ -77,10 +78,16 @@ export const useLoginMutation = ({
       }
       toast.success("Logged in successfully 🎉");
 
-      // Redirect after login — institutions go to their dashboard, everyone else home
+      // Redirect after login — institutions go to their dashboard, everyone else
+      // back to where they were headed (an assessment link), or home
       const role = String(response.data?.user?.role).toLowerCase();
-      if (stayOnPage && role !== "institution") return;
-      router.push(role === "institution" ? "/institution/dashboard" : "/");
+      if (role === "institution") {
+        takePostAuthRedirect();
+        router.push("/institution/dashboard");
+        return;
+      }
+      if (stayOnPage) return;
+      router.push(takePostAuthRedirect() ?? "/");
     } catch (error: any) {
       const errorMessage =
         error?.response?.data?.error ||

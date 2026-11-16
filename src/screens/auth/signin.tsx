@@ -15,28 +15,50 @@ import Input from "@spt/components/input";
 import Stack from "@spt/components/stack";
 import { useLoginMutation } from "@spt/hooks/apiRequests/useSigninMutation";
 import { useAuthStore } from "@spt/store/authStore";
+import {
+  authHref,
+  rememberPostAuthRedirect,
+  takePostAuthRedirect,
+} from "@spt/utils/postAuthRedirect";
 import { validations } from "@spt/utils/validation";
 
 // Key for localStorage
 const REMEMBER_ME_KEY = "rememberMeCredentials";
 
-const Login = () => {
+interface LoginProps {
+  /** The email an assessment invitation was sent to; the field is then locked to it. */
+  invitedEmail?: string | null;
+  /** An address on this site to return to after logging in, e.g. the assessment. */
+  next?: string | null;
+}
+
+const Login = ({ invitedEmail = null, next = null }: LoginProps) => {
   const router = useRouter();
   const { loginHandler, isLoading } = useLoginMutation();
   const { token, user } = useAuthStore();
+  const redirected = React.useRef(false);
 
+  // Kept for the tab, so it still applies when this page is reached again after
+  // signing up and verifying the email.
+  React.useEffect(() => {
+    if (next) rememberPostAuthRedirect(next);
+  }, [next]);
 
   console.log("test", 'test');
-  // if we already have a token & user in store, redirect to home
+  // if we already have a token & user in store, send them on: back to where they
+  // were headed (an assessment), or home
   React.useEffect(() => {
-    if (token && user) {
+    if (token && user && !redirected.current) {
+      redirected.current = true;
+      const saved = takePostAuthRedirect();
+
       router.push(
         String(user?.role).toLowerCase() === "institution"
           ? "/institution/dashboard"
-          : "/",
+          : (next ?? saved ?? "/"),
       );
     }
-  }, [token, user, router]);
+  }, [token, user, router, next]);
 
   const validationSchema = Yup.object().shape({
     email: validations.email,
@@ -63,8 +85,12 @@ const Login = () => {
 
         <Formik
           initialValues={{
-            email: savedCredentials.email || "",
-            password: savedCredentials.password || "",
+            email: invitedEmail || savedCredentials.email || "",
+            // A saved password belongs to the saved email, not to the invited one.
+            password:
+              !invitedEmail || savedCredentials.email === invitedEmail
+                ? savedCredentials.password || ""
+                : "",
             rememberMe: savedCredentials.rememberMe || false,
           }}
           validationSchema={validationSchema}
@@ -96,7 +122,17 @@ const Login = () => {
         >
           {({ values, handleChange, isValid }) => (
             <Form className="space-y-6 w-full max-w-none">
-              <Input name="email" type="email" label="Email Address" />
+              <Input
+                name="email"
+                type="email"
+                label="Email Address"
+                disabled={Boolean(invitedEmail)}
+                hint={
+                  invitedEmail
+                    ? "This email is linked to your assessment invitation"
+                    : undefined
+                }
+              />
               <Input name="password" type="password" label="Password" />
 
               <div className="flex items-center justify-between">
@@ -139,7 +175,10 @@ const Login = () => {
         <p className="mx-auto text-center text-sm sm:text-md text-gray-500">
           Don’t have an account?{" "}
           <Link
-            href="/auth/signup"
+            href={authHref("/auth/signup", {
+              next: next ?? undefined,
+              email: invitedEmail,
+            })}
             className="font-medium text-[var(--color-yellow)] hover:underline"
           >
             Sign Up
