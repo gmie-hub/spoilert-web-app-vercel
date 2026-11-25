@@ -4,13 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import {
-  FiEdit2,
-  FiShare2,
-  FiThumbsUp,
-  FiTrash2,
-  FiUsers,
-} from "react-icons/fi";
+import { FiEdit2, FiShare2, FiThumbsUp, FiUsers } from "react-icons/fi";
 
 import EditIcon from "@spt/assets/icons/border-edit.svg";
 import MoreIcon from "@spt/assets/icons/more.svg";
@@ -22,24 +16,27 @@ import {
   formatSpoilPrice,
   getMySpoilStatusLabel,
   getSpoilMeta,
+  getSpoilStatusAction,
 } from "../helpers";
 
 import PromoteSpoilModal from "./PromoteSpoilModal";
+import { SPOIL_ACTION_UI } from "./spoilActionUi";
 import UnpublishedSpoilCard from "./UnpublishedSpoilCard";
 
-import type { MySpoilTabId } from "../../types";
+import type { MySpoilAction, MySpoilTabId } from "../../types";
 
 interface MySpoilsCardProps {
   spoil: SpoilDatum;
   activeTab: MySpoilTabId;
-  onRepublish?: (spoil: SpoilDatum) => void;
+  /** Asks to publish / republish / withdraw / unpublish (the caller confirms). */
+  onAction: (spoil: SpoilDatum, action: MySpoilAction) => void;
   onCardClick: (spoil: SpoilDatum) => void;
 }
 
 const MySpoilsCard = ({
   spoil,
   activeTab,
-  onRepublish,
+  onAction,
   onCardClick,
 }: MySpoilsCardProps) => {
   const router = useRouter();
@@ -51,6 +48,8 @@ const MySpoilsCard = ({
   const priceLabel = formatSpoilPrice(spoil);
   const isDraftCard = activeTab === "drafts";
   const scheduledLabel = formatScheduledSpoilDate(spoil.premiere_at);
+  const statusAction = getSpoilStatusAction(spoil);
+  const menuAction = statusAction ? SPOIL_ACTION_UI[statusAction] : null;
   const handleEditSpoil = () => {
     setIsMenuOpen(false);
     resetSpoilEditorDraft();
@@ -78,7 +77,7 @@ const MySpoilsCard = ({
     return (
       <UnpublishedSpoilCard
         spoil={spoil}
-        onRepublish={onRepublish ?? (() => {})}
+        onAction={onAction}
         onCardClick={onCardClick}
       />
     );
@@ -128,14 +127,27 @@ const MySpoilsCard = ({
               </button>
             </div>
 
-            <button
-              type="button"
-              onClick={handleEditSpoil}
-              className="mt-5 inline-flex items-center gap-3 rounded-[14px] bg-[#0C4F63] cursor-pointer px-6 py-3.5 text-sm font-medium text-white transition hover:bg-[#093D4C]"
-            >
-              <Image src={EditIcon} alt="edit" width={20} height={20} />
-              <span>Edit Spoil</span>
-            </button>
+            <div className="mt-5 flex flex-wrap gap-3">
+              <button
+                type="button"
+                onClick={handleEditSpoil}
+                className="inline-flex items-center gap-3 rounded-[14px] bg-[#0C4F63] cursor-pointer px-6 py-3.5 text-sm font-medium text-white transition hover:bg-[#093D4C]"
+              >
+                <Image src={EditIcon} alt="edit" width={20} height={20} />
+                <span>Edit Spoil</span>
+              </button>
+
+              {statusAction === "publish" ? (
+                <button
+                  type="button"
+                  onClick={() => onAction(spoil, "publish")}
+                  className="inline-flex items-center gap-3 rounded-[14px] border border-[#D6DDE3] bg-white cursor-pointer px-6 py-[13px] text-sm font-medium text-[#0B5368] transition hover:border-[#B9C8D3] hover:bg-[#F8FBFD]"
+                >
+                  <SPOIL_ACTION_UI.publish.Icon className="text-[18px]" />
+                  <span>Publish</span>
+                </button>
+              ) : null}
+            </div>
           </div>
         </div>
       </article>
@@ -217,13 +229,23 @@ const MySpoilsCard = ({
                     <FiShare2 className="text-[14px]" />
                     <span>Promote Spoil</span>
                   </button>
-                  <button
-                    type="button"
-                    className="flex w-full items-center gap-2 rounded-[10px] px-3 py-2 text-sm text-[#F04438] transition hover:bg-[#FFF5F5]"
-                  >
-                    <FiTrash2 className="text-[14px]" />
-                    <span>Unpublish Spoil</span>
-                  </button>
+                  {statusAction && menuAction ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsMenuOpen(false);
+                        onAction(spoil, statusAction);
+                      }}
+                      className={`cursor-pointer flex w-full items-center gap-2 rounded-[10px] px-3 py-2 text-sm transition ${
+                        menuAction.isDestructive
+                          ? "text-[#F04438] hover:bg-[#FFF5F5]"
+                          : "text-[#4A5560] hover:bg-[#F7FBFD]"
+                      }`}
+                    >
+                      <menuAction.Icon className="text-[14px]" />
+                      <span>{menuAction.label}</span>
+                    </button>
+                  ) : null}
                 </div>
               ) : null}
             </div>

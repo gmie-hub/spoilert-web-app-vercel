@@ -35,6 +35,9 @@ export interface ProfileNavGroup {
 
 export type MySpoilTabId = "published" | "unpublished" | "drafts";
 
+/** The status changes a tutor can make to their own spoil (POST /spoils/{id}). */
+export type MySpoilAction = "publish" | "republish" | "withdraw" | "unpublish";
+
 export interface MySpoilTabOption {
   id: MySpoilTabId;
   label: string;
