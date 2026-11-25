@@ -33,6 +33,7 @@ interface MySpoilsCardProps {
   spoil: SpoilDatum;
   activeTab: MySpoilTabId;
   onRepublish?: (spoil: SpoilDatum) => void;
+  onUnpublish?: (spoil: SpoilDatum) => void;
   onCardClick: (spoil: SpoilDatum) => void;
 }
 
@@ -40,6 +41,7 @@ const MySpoilsCard = ({
   spoil,
   activeTab,
   onRepublish,
+  onUnpublish,
   onCardClick,
 }: MySpoilsCardProps) => {
   const router = useRouter();
@@ -219,7 +221,11 @@ const MySpoilsCard = ({
                   </button>
                   <button
                     type="button"
-                    className="flex w-full items-center gap-2 rounded-[10px] px-3 py-2 text-sm text-[#F04438] transition hover:bg-[#FFF5F5]"
+                    onClick={() => {
+                      setIsMenuOpen(false);
+                      onUnpublish?.(spoil);
+                    }}
+                    className="cursor-pointer flex w-full items-center gap-2 rounded-[10px] px-3 py-2 text-sm text-[#F04438] transition hover:bg-[#FFF5F5]"
                   >
                     <FiTrash2 className="text-[14px]" />
                     <span>Unpublish Spoil</span>

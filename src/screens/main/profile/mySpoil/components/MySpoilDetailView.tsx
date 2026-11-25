@@ -31,8 +31,10 @@ import { getSpoilDetailsHref } from "@spt/utils/spoilRoutes";
 
 import Details from "../../../home/spoilDetails/details";
 import SponsorSpoilModal from "../../../home/spoilDetails/SponsorSpoilModal";
+import useUnpublishSpoil from "../hooks/useUnpublishSpoil";
 
 import MySpoilDetailSkeleton from "./MySpoilDetailSkeleton";
+import UnpublishSpoilModal from "./UnpublishSpoilModal";
 
 interface MySpoilDetailViewProps {
   spoilId: number;
@@ -72,6 +74,8 @@ const MySpoilDetailView: React.FC<MySpoilDetailViewProps> = ({
   const { createCommunityHandler, isLoading: isCreatingCommunity } =
     useCreateCommunityMutation();
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
+  const [isUnpublishModalOpen, setIsUnpublishModalOpen] = useState(false);
+  const { unpublishSpoil, isUnpublishing } = useUnpublishSpoil();
 
   if (isLoading) {
     return <MySpoilDetailSkeleton />;
@@ -100,6 +104,15 @@ const MySpoilDetailView: React.FC<MySpoilDetailViewProps> = ({
   const handleEditSpoil = () => {
     resetSpoilEditorDraft();
     router.push(getSpoilEditHref(spoil));
+  };
+
+  const handleUnpublishConfirm = async () => {
+    try {
+      await unpublishSpoil(spoil.id);
+      setIsUnpublishModalOpen(false);
+    } catch {
+      // mutation hook already shows feedback and keeps the modal open
+    }
   };
 
   return (
@@ -161,7 +174,8 @@ const MySpoilDetailView: React.FC<MySpoilDetailViewProps> = ({
           {isPublished && (
             <button
               type="button"
-              className="flex items-center gap-2 border border-red-500 text-red-500 text-sm font-medium px-4 py-2.5 rounded-xl hover:bg-red-50 transition-colors"
+              onClick={() => setIsUnpublishModalOpen(true)}
+              className="cursor-pointer flex items-center gap-2 border border-red-500 text-red-500 text-sm font-medium px-4 py-2.5 rounded-xl hover:bg-red-50 transition-colors"
             >
               <FiTrash2 size={14} />
               Unpublish Spoylz
@@ -323,6 +337,15 @@ const MySpoilDetailView: React.FC<MySpoilDetailViewProps> = ({
         open={isShareModalOpen}
         onClose={() => setIsShareModalOpen(false)}
         url={`${typeof window !== "undefined" ? window.location.origin : ""}${getSpoilDetailsHref(spoil)}`}
+      />
+
+      <UnpublishSpoilModal
+        open={isUnpublishModalOpen}
+        onClose={() => {
+          if (!isUnpublishing) setIsUnpublishModalOpen(false);
+        }}
+        onConfirm={handleUnpublishConfirm}
+        isLoading={isUnpublishing}
       />
     </div>
   );

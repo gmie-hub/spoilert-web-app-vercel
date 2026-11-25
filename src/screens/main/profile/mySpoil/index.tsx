@@ -17,7 +17,9 @@ import MySpoilsListSkeleton from "./components/MySpoilsListSkeleton";
 import MySpoilsSearchBar from "./components/mySpoilsSearchBar";
 import RepublishSpoilModal from "./components/RepublishSpoilModal";
 import RepublishSuccessModal from "./components/RepublishSuccessModal";
+import UnpublishSpoilModal from "./components/UnpublishSpoilModal";
 import useRepublishSpoil from "./hooks/useRepublishSpoil";
+import useUnpublishSpoil from "./hooks/useUnpublishSpoil";
 
 import type { MySpoilTabId, MySpoilTabOption } from "../types";
 
@@ -34,10 +36,12 @@ const MySpoilsSection = ({
   const [searchValue, setSearchValue] = useState("");
   const [republishSpoil_, setRepublishSpoil] = useState<SpoilDatum | null>(null);
   const [successSpoil, setSuccessSpoil] = useState<SpoilDatum | null>(null);
+  const [unpublishTarget, setUnpublishTarget] = useState<SpoilDatum | null>(null);
   const user = useAuthStore((state) => state.user);
   const hasHydrated = useAuthStore((state) => state.hasHydrated);
   const deferredSearchValue = useDeferredValue(searchValue);
   const { republishSpoil, isRepublishing } = useRepublishSpoil();
+  const { unpublishSpoil, isUnpublishing } = useUnpublishSpoil();
 
   const queryParams = useMemo(() => {
     switch (activeTab) {
@@ -110,6 +114,27 @@ const MySpoilsSection = ({
     setRepublishSpoil(null);
   };
 
+  const handleUnpublishConfirm = async () => {
+    if (!unpublishTarget) {
+      return;
+    }
+
+    try {
+      await unpublishSpoil(unpublishTarget.id);
+      setUnpublishTarget(null);
+    } catch {
+      // mutation hook already shows feedback and keeps the modal open
+    }
+  };
+
+  const handleCloseUnpublishModal = () => {
+    if (isUnpublishing) {
+      return;
+    }
+
+    setUnpublishTarget(null);
+  };
+
   const router = useRouter();
 
   if (isError) {
@@ -164,6 +189,7 @@ const MySpoilsSection = ({
                 spoil={spoil}
                 activeTab={activeTab}
                 onRepublish={handleRepublishClick}
+                onUnpublish={setUnpublishTarget}
                 onCardClick={(spoil) => router.push(`/profile/my-spoils/${spoil.id}`)}
               />
             ))}
@@ -205,6 +231,13 @@ const MySpoilsSection = ({
       <RepublishSuccessModal
         open={Boolean(successSpoil)}
         onClose={() => setSuccessSpoil(null)}
+      />
+
+      <UnpublishSpoilModal
+        open={Boolean(unpublishTarget)}
+        onClose={handleCloseUnpublishModal}
+        onConfirm={handleUnpublishConfirm}
+        isLoading={isUnpublishing}
       />
     </div>
   );
