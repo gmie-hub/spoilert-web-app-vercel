@@ -42,7 +42,7 @@ const PublishedCardSkeleton = () => (
 );
 
 // Mirrors the Drafts card: wide cover, title, "Scheduled for", status + change
-// date buttons, Edit.
+// date buttons, Edit + Publish.
 const DraftCardSkeleton = () => (
   <div className="rounded-[22px] border border-[#F1F4F7] bg-white p-4 shadow-[0_16px_44px_rgba(11,83,104,0.08)] sm:p-5">
     <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
@@ -57,7 +57,10 @@ const DraftCardSkeleton = () => (
           <Bone className="h-10 w-40" tone="soft" rounded="rounded-[12px]" />
         </div>
 
-        <Bone className="mt-5 h-[48px] w-36" rounded="rounded-[14px]" />
+        <div className="mt-5 flex flex-wrap gap-3">
+          <Bone className="h-[48px] w-36" rounded="rounded-[14px]" />
+          <Bone className="h-[48px] w-32" tone="soft" rounded="rounded-[14px]" />
+        </div>
       </div>
     </div>
   </div>
@@ -93,13 +96,24 @@ interface Props {
   activeTab: MySpoilTabId;
   /** The same grid classes the real results use for this tab. */
   layoutClass: string;
+  /** Number of placeholder cards; defaults to a first page's worth. */
+  count?: number;
+  label?: string;
+  className?: string;
 }
 
-// The results grid of My Spoylz while it loads. The heading, tabs and search bar
-// above it are real, so only this region is a placeholder.
-export default function MySpoilsListSkeleton({ activeTab, layoutClass }: Props) {
+// The results grid of My Spoylz while it loads (or loads its next page). The
+// heading, tabs and search bar above it are real, so only this region is a
+// placeholder.
+export default function MySpoilsListSkeleton({
+  activeTab,
+  layoutClass,
+  count: countProp,
+  label = "Loading your Spoylz",
+  className = "",
+}: Props) {
   const isPublished = activeTab === "published";
-  const count = isPublished ? 4 : 2;
+  const count = countProp ?? (isPublished ? 4 : 2);
   const Card =
     activeTab === "drafts"
       ? DraftCardSkeleton
@@ -109,10 +123,10 @@ export default function MySpoilsListSkeleton({ activeTab, layoutClass }: Props) 
 
   return (
     <div
-      className={`grid gap-5 ${layoutClass}`}
+      className={`grid gap-5 ${layoutClass} ${className}`}
       role="status"
       aria-busy="true"
-      aria-label="Loading your Spoylz"
+      aria-label={label}
     >
       {Array.from({ length: count }, (_, index) => (
         <Card key={index} />

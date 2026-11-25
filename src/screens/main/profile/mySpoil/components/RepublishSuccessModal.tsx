@@ -32,8 +32,7 @@ const RepublishSuccessModal: FC<RepublishSuccessModalProps> = ({
         </h2>
 
         <p className="mt-4 max-w-[420px] text-base leading-7 text-[#667085]">
-          Your Spoylz has been sent for review and learners will regain access
-          once it is approved.
+          Your Spoylz is live again and learners can find and access it.
         </p>
 
         <button

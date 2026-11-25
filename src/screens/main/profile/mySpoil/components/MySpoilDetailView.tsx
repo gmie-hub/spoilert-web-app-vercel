@@ -10,7 +10,6 @@ import {
   FiChevronRight,
   FiShare2,
   FiThumbsUp,
-  FiTrash2,
 } from "react-icons/fi";
 
 import BookIcon from "@spt/assets/icons/bookIcon.svg";
@@ -31,10 +30,15 @@ import { getSpoilDetailsHref } from "@spt/utils/spoilRoutes";
 
 import Details from "../../../home/spoilDetails/details";
 import SponsorSpoilModal from "../../../home/spoilDetails/SponsorSpoilModal";
-import useUnpublishSpoil from "../hooks/useUnpublishSpoil";
+import { getSpoilStatusAction } from "../helpers";
+import useSpoilAction from "../hooks/useSpoilAction";
 
 import MySpoilDetailSkeleton from "./MySpoilDetailSkeleton";
-import UnpublishSpoilModal from "./UnpublishSpoilModal";
+import RepublishSuccessModal from "./RepublishSuccessModal";
+import SpoilActionModal from "./SpoilActionModal";
+import { SPOIL_ACTION_UI } from "./spoilActionUi";
+
+import type { MySpoilAction } from "../../types";
 
 interface MySpoilDetailViewProps {
   spoilId: number;
@@ -74,8 +78,9 @@ const MySpoilDetailView: React.FC<MySpoilDetailViewProps> = ({
   const { createCommunityHandler, isLoading: isCreatingCommunity } =
     useCreateCommunityMutation();
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
-  const [isUnpublishModalOpen, setIsUnpublishModalOpen] = useState(false);
-  const { unpublishSpoil, isUnpublishing } = useUnpublishSpoil();
+  const [confirmAction, setConfirmAction] = useState<MySpoilAction | null>(null);
+  const [isRepublishSuccessOpen, setIsRepublishSuccessOpen] = useState(false);
+  const { runSpoilAction, isRunning } = useSpoilAction();
 
   if (isLoading) {
     return <MySpoilDetailSkeleton />;
@@ -98,20 +103,25 @@ const MySpoilDetailView: React.FC<MySpoilDetailViewProps> = ({
   const amountEarned =
     (spoil.display_amount ?? 0) * (spoil.enrolled_users ?? 0);
 
-  // status 1 = published; only a published spoil can be unpublished.
-  const isPublished = Number(spoil.status) === 1;
+  // Publish a draft, republish an inactive spoil, withdraw one pending review,
+  // unpublish a live one; the same choice the My Spoylz cards make.
+  const statusAction = getSpoilStatusAction(spoil);
+  const statusActionUi = statusAction ? SPOIL_ACTION_UI[statusAction] : null;
 
   const handleEditSpoil = () => {
     resetSpoilEditorDraft();
     router.push(getSpoilEditHref(spoil));
   };
 
-  const handleUnpublishConfirm = async () => {
+  const handleConfirmAction = async () => {
+    if (!confirmAction) return;
+
     try {
-      await unpublishSpoil(spoil.id);
-      setIsUnpublishModalOpen(false);
+      await runSpoilAction({ id: spoil.id, action: confirmAction });
+      setConfirmAction(null);
+      if (confirmAction === "republish") setIsRepublishSuccessOpen(true);
     } catch {
-      // mutation hook already shows feedback and keeps the modal open
+      // the hook shows the error and the modal stays open
     }
   };
 
@@ -161,7 +171,7 @@ const MySpoilDetailView: React.FC<MySpoilDetailViewProps> = ({
 
       {/* Content */}
       <div className="px-4 sm:px-6 py-5 max-w-3xl mx-auto lg:max-w-none">
-        {/* Edit + Unpublish buttons */}
+        {/* Edit + status action (publish / republish / withdraw / unpublish) */}
         <div className="flex items-center gap-3 flex-wrap">
           <button
             type="button"
@@ -171,16 +181,20 @@ const MySpoilDetailView: React.FC<MySpoilDetailViewProps> = ({
             <Image src={EditIcon} alt="edit" width={16} height={16} />
             Edit Spoylz
           </button>
-          {isPublished && (
+          {statusAction && statusActionUi ? (
             <button
               type="button"
-              onClick={() => setIsUnpublishModalOpen(true)}
-              className="cursor-pointer flex items-center gap-2 border border-red-500 text-red-500 text-sm font-medium px-4 py-2.5 rounded-xl hover:bg-red-50 transition-colors"
+              onClick={() => setConfirmAction(statusAction)}
+              className={`cursor-pointer flex items-center gap-2 border text-sm font-medium px-4 py-2.5 rounded-xl transition-colors ${
+                statusActionUi.isDestructive
+                  ? "border-red-500 text-red-500 hover:bg-red-50"
+                  : "border-[#0B5368] text-[#0B5368] hover:bg-[#F0F8FB]"
+              }`}
             >
-              <FiTrash2 size={14} />
-              Unpublish Spoylz
+              <statusActionUi.Icon size={14} />
+              {statusActionUi.label}
             </button>
-          )}
+          ) : null}
         </div>
 
         {/* Institution */}
@@ -339,13 +353,18 @@ const MySpoilDetailView: React.FC<MySpoilDetailViewProps> = ({
         url={`${typeof window !== "undefined" ? window.location.origin : ""}${getSpoilDetailsHref(spoil)}`}
       />
 
-      <UnpublishSpoilModal
-        open={isUnpublishModalOpen}
+      <SpoilActionModal
+        action={confirmAction}
         onClose={() => {
-          if (!isUnpublishing) setIsUnpublishModalOpen(false);
+          if (!isRunning) setConfirmAction(null);
         }}
-        onConfirm={handleUnpublishConfirm}
-        isLoading={isUnpublishing}
+        onConfirm={handleConfirmAction}
+        isLoading={isRunning}
+      />
+
+      <RepublishSuccessModal
+        open={isRepublishSuccessOpen}
+        onClose={() => setIsRepublishSuccessOpen(false)}
       />
     </div>
   );

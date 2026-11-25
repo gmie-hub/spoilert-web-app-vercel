@@ -1,64 +1,69 @@
 "use client";
 
-import { useDeferredValue, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 
 import { useRouter } from "next/navigation";
 
 import NoData from "@spt/components/noData";
-import { useGetAllSpoilsQuery } from "@spt/hooks/apiRequests/useGetAllSpoilsQuery";
 import { useAuthStore } from "@spt/store/authStore";
 import type { SpoilDatum } from "@spt/utils/spoils";
 
-import { ErrorState } from "../../home/spoilDetails/spoilDetails";
 import { mySpoilsTabOptions } from "../profileData";
 
 import MySpoilsCard from "./components/mySpoilsCard";
 import MySpoilsListSkeleton from "./components/MySpoilsListSkeleton";
+import MySpoilsNotice from "./components/MySpoilsNotice";
 import MySpoilsSearchBar from "./components/mySpoilsSearchBar";
-import RepublishSpoilModal from "./components/RepublishSpoilModal";
 import RepublishSuccessModal from "./components/RepublishSuccessModal";
-import UnpublishSpoilModal from "./components/UnpublishSpoilModal";
-import useRepublishSpoil from "./hooks/useRepublishSpoil";
-import useUnpublishSpoil from "./hooks/useUnpublishSpoil";
+import SpoilActionModal from "./components/SpoilActionModal";
+import { matchesSpoilSearch } from "./helpers";
+import useMySpoils from "./hooks/useMySpoils";
+import useSpoilAction from "./hooks/useSpoilAction";
 
-import type { MySpoilTabId, MySpoilTabOption } from "../types";
+import type { MySpoilAction, MySpoilTabId, MySpoilTabOption } from "../types";
 
 interface MySpoilsSectionProps {
   initialTab?: MySpoilTabId;
   tabs?: MySpoilTabOption[];
 }
 
+interface PendingAction {
+  spoil: SpoilDatum;
+  action: MySpoilAction;
+}
+
 const MySpoilsSection = ({
   initialTab = "published",
   tabs = mySpoilsTabOptions,
 }: MySpoilsSectionProps) => {
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState<MySpoilTabId>(initialTab);
   const [searchValue, setSearchValue] = useState("");
-  const [republishSpoil_, setRepublishSpoil] = useState<SpoilDatum | null>(null);
-  const [successSpoil, setSuccessSpoil] = useState<SpoilDatum | null>(null);
-  const [unpublishTarget, setUnpublishTarget] = useState<SpoilDatum | null>(null);
+  const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
+  const [isRepublishSuccessOpen, setIsRepublishSuccessOpen] = useState(false);
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
   const user = useAuthStore((state) => state.user);
   const hasHydrated = useAuthStore((state) => state.hasHydrated);
   const deferredSearchValue = useDeferredValue(searchValue);
-  const { republishSpoil, isRepublishing } = useRepublishSpoil();
-  const { unpublishSpoil, isUnpublishing } = useUnpublishSpoil();
+  const normalizedSearch = deferredSearchValue.trim().toLowerCase();
 
-  const queryParams = useMemo(() => {
-    switch (activeTab) {
-      case "published":
-        return { visibility: "published", tutor_id: user?.id ?? null };
-      case "unpublished":
-        return { status: 0, tutor_id: user?.id ?? null };
-      case "drafts":
-        return { is_draft: true, tutor_id: user?.id ?? null, status: 0 };
-      default:
-        return { tutor_id: user?.id ?? null };
-    }
-  }, [activeTab, user?.id]);
+  // tutor_id is the signed-in user's id; until it is known nothing is requested.
+  const tutorId = hasHydrated ? (user?.id ?? null) : null;
+  const {
+    spoils,
+    isLoading,
+    isError,
+    errorMessage,
+    missingLabels,
+    loadMoreFailed,
+    retry,
+    isRetrying,
+    hasNextPage,
+    isFetchingNextPage,
+    loadMore,
+  } = useMySpoils(activeTab, tutorId);
+  const { runSpoilAction, isRunning } = useSpoilAction();
 
-  const { data, isLoading, isError, errorMessage } =
-    useGetAllSpoilsQuery(queryParams, Boolean(hasHydrated) && Boolean(user?.id));
-  const spoils = useMemo(() => data?.data?.data ?? [], [data?.data?.data]);
   // Published renders compact cards (2-up, 3-up on very wide screens); drafts &
   // unpublished render large hero cards whose fixed-size action buttons overflow
   // when squeezed into a half-column, so they keep the full width on every size.
@@ -66,80 +71,56 @@ const MySpoilsSection = ({
     activeTab === "published"
       ? "grid-cols-1 md:grid-cols-2 2xl:grid-cols-3"
       : "grid-cols-1";
-  const filteredSpoils = useMemo(() => {
-    const normalizedSearch = deferredSearchValue.trim().toLowerCase();
 
-    if (!normalizedSearch) {
-      return spoils;
-    }
+  // Like the mobile app, search only looks through the spoils already loaded.
+  const filteredSpoils = useMemo(
+    () =>
+      normalizedSearch
+        ? spoils.filter((spoil) => matchesSpoilSearch(spoil, normalizedSearch))
+        : spoils,
+    [normalizedSearch, spoils],
+  );
 
-    return spoils.filter((spoil) => {
-      const searchableValues = [
-        spoil.title,
-        spoil.institution,
-        spoil.category?.name,
-        spoil.tutor?.first_name,
-        spoil.tutor?.last_name,
-      ].filter((value): value is string => Boolean(value));
+  // Infinite scroll: load the next page as the end of the list comes into view.
+  // Paused while searching; the "Load more" button still works then.
+  const shouldAutoLoad = hasNextPage && !normalizedSearch;
 
-      return searchableValues.some((value) =>
-        value.toLowerCase().includes(normalizedSearch),
-      );
-    });
-  }, [deferredSearchValue, spoils]);
+  useEffect(() => {
+    const sentinel = sentinelRef.current;
 
-  const handleRepublishClick = (spoil: SpoilDatum) => {
-    setRepublishSpoil(spoil);
-  };
+    if (!shouldAutoLoad || !sentinel) return;
 
-  const handleRepublishConfirm = async () => {
-    if (!republishSpoil_) {
-      return;
-    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) loadMore();
+      },
+      { rootMargin: "300px" },
+    );
 
-    try {
-      await republishSpoil(republishSpoil_.id);
-      setSuccessSpoil(republishSpoil_);
-      setRepublishSpoil(null);
-    } catch {
-      // mutation hook already shows feedback and keeps the modal open
-    }
-  };
+    observer.observe(sentinel);
 
-  const handleCloseRepublishModal = () => {
-    if (isRepublishing) {
-      return;
-    }
+    return () => observer.disconnect();
+  }, [shouldAutoLoad, loadMore]);
 
-    setRepublishSpoil(null);
-  };
+  const handleConfirmAction = async () => {
+    if (!pendingAction) return;
 
-  const handleUnpublishConfirm = async () => {
-    if (!unpublishTarget) {
-      return;
-    }
+    const { spoil, action } = pendingAction;
 
     try {
-      await unpublishSpoil(unpublishTarget.id);
-      setUnpublishTarget(null);
+      await runSpoilAction({ id: spoil.id, action });
+      setPendingAction(null);
+      if (action === "republish") setIsRepublishSuccessOpen(true);
     } catch {
-      // mutation hook already shows feedback and keeps the modal open
+      // the hook shows the error and the modal stays open
     }
   };
 
-  const handleCloseUnpublishModal = () => {
-    if (isUnpublishing) {
-      return;
-    }
-
-    setUnpublishTarget(null);
+  const handleCloseActionModal = () => {
+    if (!isRunning) setPendingAction(null);
   };
 
-  const router = useRouter();
-
-  if (isError) {
-    return <ErrorState message={errorMessage} />;
-  }
+  const isWaitingForList = !hasHydrated || isLoading;
 
   return (
     <div>
@@ -176,10 +157,27 @@ const MySpoilsSection = ({
       <MySpoilsSearchBar value={searchValue} onChange={setSearchValue} />
 
       <div className="mt-5 min-h-[420px]">
-        {isLoading ? (
+        {/* One of the Published tab's two requests failed: say the list is partial. */}
+        {!isWaitingForList && !isError && missingLabels.length > 0 ? (
+          <MySpoilsNotice
+            className="mb-5"
+            message={`We couldn't load your ${missingLabels.join(" or ")}, so this list may be incomplete.`}
+            onRetry={retry}
+            isRetrying={isRetrying}
+          />
+        ) : null}
+
+        {isWaitingForList ? (
           <MySpoilsListSkeleton
             activeTab={activeTab}
             layoutClass={resultsLayoutClass}
+          />
+        ) : isError ? (
+          <MySpoilsNotice
+            tone="error"
+            message={errorMessage}
+            onRetry={retry}
+            isRetrying={isRetrying}
           />
         ) : filteredSpoils.length > 0 ? (
           <div className={`grid gap-5 ${resultsLayoutClass}`}>
@@ -188,13 +186,12 @@ const MySpoilsSection = ({
                 key={spoil.id}
                 spoil={spoil}
                 activeTab={activeTab}
-                onRepublish={handleRepublishClick}
-                onUnpublish={setUnpublishTarget}
-                onCardClick={(spoil) => router.push(`/profile/my-spoils/${spoil.id}`)}
+                onAction={(target, action) => setPendingAction({ spoil: target, action })}
+                onCardClick={(target) => router.push(`/profile/my-spoils/${target.id}`)}
               />
             ))}
           </div>
-        ) : searchValue.trim() ? (
+        ) : normalizedSearch ? (
           <div className="flex min-h-[420px] items-center justify-center px-4 py-10 text-center">
             <NoData
               heading="No Spoylz Found"
@@ -219,25 +216,49 @@ const MySpoilsSection = ({
             </NoData>
           </div>
         )}
+
+        {isWaitingForList || isError ? null : isFetchingNextPage ? (
+          <MySpoilsListSkeleton
+            activeTab={activeTab}
+            layoutClass={resultsLayoutClass}
+            count={activeTab === "published" ? 2 : 1}
+            label="Loading more Spoylz"
+            className="mt-5"
+          />
+        ) : loadMoreFailed ? (
+          <MySpoilsNotice
+            className="mt-5"
+            tone="error"
+            message="We couldn't load more Spoylz."
+            onRetry={retry}
+            isRetrying={isRetrying}
+          />
+        ) : hasNextPage ? (
+          <div className="mt-6 flex justify-center">
+            <button
+              type="button"
+              onClick={loadMore}
+              className="inline-flex cursor-pointer items-center justify-center rounded-[12px] border border-[#D6DDE3] bg-white px-6 py-3 text-sm font-semibold text-[#0B5368] transition hover:border-[#B9C8D3] hover:bg-[#F8FBFD]"
+            >
+              Load more
+            </button>
+          </div>
+        ) : null}
+
+        {/* Always mounted, so the scroll observer never watches a stale node. */}
+        <div ref={sentinelRef} aria-hidden="true" />
       </div>
 
-      <RepublishSpoilModal
-        open={Boolean(republishSpoil_)}
-        onClose={handleCloseRepublishModal}
-        onConfirm={handleRepublishConfirm}
-        isLoading={isRepublishing}
+      <SpoilActionModal
+        action={pendingAction?.action ?? null}
+        onClose={handleCloseActionModal}
+        onConfirm={handleConfirmAction}
+        isLoading={isRunning}
       />
 
       <RepublishSuccessModal
-        open={Boolean(successSpoil)}
-        onClose={() => setSuccessSpoil(null)}
-      />
-
-      <UnpublishSpoilModal
-        open={Boolean(unpublishTarget)}
-        onClose={handleCloseUnpublishModal}
-        onConfirm={handleUnpublishConfirm}
-        isLoading={isUnpublishing}
+        open={isRepublishSuccessOpen}
+        onClose={() => setIsRepublishSuccessOpen(false)}
       />
     </div>
   );

@@ -3,26 +3,38 @@
 import { type FC } from "react";
 
 import Image from "next/image";
-import { FiCheck, FiEye } from "react-icons/fi";
+import { FiEye } from "react-icons/fi";
 
 import type { SpoilDatum } from "@spt/utils/spoils";
 
-import { formatSpoilPrice, getSpoilMeta, isSpoilExpired } from "../helpers";
+import {
+  formatSpoilPrice,
+  getSpoilMeta,
+  isSpoilDraft,
+  isSpoilExpired,
+} from "../helpers";
+
+import { SPOIL_ACTION_UI } from "./spoilActionUi";
+
+import type { MySpoilAction } from "../../types";
 
 interface UnpublishedSpoilCardProps {
   spoil: SpoilDatum;
-  onRepublish: (spoil: SpoilDatum) => void;
+  onAction: (spoil: SpoilDatum, action: MySpoilAction) => void;
   onCardClick: (spoil: SpoilDatum) => void;
 }
 
 const UnpublishedSpoilCard: FC<UnpublishedSpoilCardProps> = ({
   spoil,
-  onRepublish,
+  onAction,
   onCardClick,
 }) => {
   const meta = getSpoilMeta(spoil);
   const priceLabel = formatSpoilPrice(spoil);
   const isExpired = isSpoilExpired(spoil.expires_at);
+  // The Unpublished tab offers Republish; a draft goes back through review.
+  const action: MySpoilAction = isSpoilDraft(spoil) ? "publish" : "republish";
+  const { Icon: ActionIcon } = SPOIL_ACTION_UI[action];
 
   return (
     <article className="rounded-[24px] border border-[#F4EEE5] bg-white p-6 shadow-[0_18px_44px_rgba(196,167,119,0.12)] transition hover:shadow-[0_22px_48px_rgba(196,167,119,0.18)] sm:p-7">
@@ -69,11 +81,11 @@ const UnpublishedSpoilCard: FC<UnpublishedSpoilCardProps> = ({
           <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:flex-nowrap">
             <button
               type="button"
-              onClick={() => onRepublish(spoil)}
-              className="inline-flex h-12 w-full items-center justify-center gap-3 rounded-[14px] bg-[#0B5368] px-5 text-base font-semibold text-white transition hover:bg-[#09485A] sm:w-auto sm:min-w-[132px]"
+              onClick={() => onAction(spoil, action)}
+              className="inline-flex h-12 w-full cursor-pointer items-center justify-center gap-3 rounded-[14px] bg-[#0B5368] px-5 text-base font-semibold text-white transition hover:bg-[#09485A] sm:w-auto sm:min-w-[132px]"
             >
-              <FiCheck className="text-[18px]" />
-              <span>Republish</span>
+              <ActionIcon className="text-[18px]" />
+              <span>{action === "publish" ? "Publish" : "Republish"}</span>
             </button>
 
             <button
