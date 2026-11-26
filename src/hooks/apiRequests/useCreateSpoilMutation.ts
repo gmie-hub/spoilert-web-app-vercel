@@ -6,12 +6,11 @@ import toast from "react-hot-toast";
 import { useAuthStore } from "@spt/store/authStore";
 import useCreateSpoilStore from "@spt/store/createSpoilStore";
 import type { ApiErrorResponse } from "@spt/types/error";
-import api from "@spt/utils/apiClient";
 import {
   type ReportCreationFailure,
   getApiErrorMessage,
 } from "@spt/utils/creationFailures";
-
+import postMultipart from "@spt/utils/postMultipart";
 
 import type { AxiosError } from "axios";
 
@@ -21,15 +20,10 @@ interface CreateSpoilResponse {
 }
 
 export const useCreateSpoilMutation = () => {
-  const createSpoil = async (
-    payload: FormData,
-  ): Promise<CreateSpoilResponse> => {
-    return (
-      await api.post("/spoils", payload, {
-        headers: { "Content-Type": "multipart/form-data" },
-      })
-    ).data;
-  };
+  // The cover (and a simple spoil's lesson file) report their progress to the
+  // publish flow's upload session.
+  const createSpoil = (payload: FormData) =>
+    postMultipart<CreateSpoilResponse>("/spoils", payload);
 
 
   const mutation = useMutation<

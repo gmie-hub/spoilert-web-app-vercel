@@ -1,4 +1,4 @@
-import { formatTakenAt } from "../../format";
+import { formatPercent, formatTakenAt } from "../../format";
 import ParticipantStatusPill from "../ParticipantStatusPill";
 
 import { percentageOf } from "./resultsFilters";
@@ -73,7 +73,7 @@ const ResultsTable = ({
               {result.score}/{result.outOf}
             </span>
             {!showJobRole && (
-              <span role="cell">{Math.round(percentageOf(result))}%</span>
+              <span role="cell">{formatPercent(percentageOf(result))}%</span>
             )}
             <span role="cell" className="whitespace-nowrap">
               {formatTakenAt(result.takenAt)}

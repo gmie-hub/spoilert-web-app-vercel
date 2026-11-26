@@ -2,8 +2,11 @@
 
 import type { FC } from "react";
 
+import { useUploadSummary } from "@spt/store/uploadProgressStore";
+
 import CreationIssuesModal from "../components/CreationIssuesModal";
 import SpoilReviewModals from "../components/SpoilReviewModals";
+import SpoilUploadProgressModal from "../components/SpoilUploadProgressModal";
 import { useSpoilReviewControls } from "../hooks/useSpoilReviewControls";
 import ReviewActionButtons from "../steps/components/ReviewActionButtons";
 
@@ -14,7 +17,7 @@ interface Props {
   spoilId?: number | string | null;
   selectedType: SpoilTypeOption;
   onPrevious: () => void;
-  onSubmit: () => void;
+  onSubmit: () => void | Promise<void>;
 }
 
 const SpoilReviewControls: FC<Props> = ({
@@ -65,6 +68,20 @@ const SpoilReviewControls: FC<Props> = ({
     onSubmit,
   });
 
+  const uploadSummary = useUploadSummary();
+  const isSaving = isPublishing || isSavingDraft || isScheduling;
+  // Only while files are still going up; afterwards the buttons fall back to
+  // their plain busy label for the steps that follow.
+  const uploadPercent =
+    isSaving && uploadSummary.files.length > 0 && !uploadSummary.isSettled
+      ? uploadSummary.percent
+      : null;
+
+  let uploadTitle = "Saving your Spoylz";
+  if (isPublishing) uploadTitle = isEditMode ? "Updating your Spoylz" : "Publishing your Spoylz";
+  else if (isSavingDraft) uploadTitle = "Saving your draft";
+  else if (isScheduling) uploadTitle = "Scheduling your Spoylz";
+
   return (
     <>
       <ReviewActionButtons
@@ -74,6 +91,13 @@ const SpoilReviewControls: FC<Props> = ({
         isSavingDraft={isSavingDraft}
         isPublishing={isPublishing}
         isScheduling={isScheduling}
+        uploadPercent={uploadPercent}
+      />
+
+      <SpoilUploadProgressModal
+        open={isSaving}
+        title={uploadTitle}
+        summary={uploadSummary}
       />
 
       <SpoilReviewModals

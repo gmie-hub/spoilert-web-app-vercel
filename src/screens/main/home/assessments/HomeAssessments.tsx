@@ -10,7 +10,9 @@ import PublicAssessmentCard from "./PublicAssessmentCard";
 import { usePublicAssessments } from "./usePublicAssessments";
 
 // How many show on the home page; the rest are on the Assessment Spoylz page.
-const HOME_LIMIT = 6;
+// "View All Assessments" appears only once there are this many or more: with
+// fewer, every one of them is already here.
+const HOME_LIMIT = 8;
 
 // The public assessments, under the categories. The section is left out while
 // they load and when there are none, so the home page doesn't jump around for
@@ -24,6 +26,8 @@ const HomeAssessments = () => {
 
   if (!isError && assessments.length === 0) return null;
 
+  const showViewAll = assessments.length >= HOME_LIMIT;
+
   return (
     <WebsiteSection
       contained
@@ -32,12 +36,14 @@ const HomeAssessments = () => {
       <div className="mb-6 flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center sm:gap-0">
         <h2 className="text-xl font-semibold">Assessment</h2>
 
-        <Button
-          onClick={() => router.push(PUBLIC_ASSESSMENTS_PATH)}
-          className="w-full text-[16px] sm:w-auto"
-        >
-          View All Assessments
-        </Button>
+        {showViewAll && (
+          <Button
+            onClick={() => router.push(PUBLIC_ASSESSMENTS_PATH)}
+            className="w-full text-[16px] sm:w-auto"
+          >
+            View All Assessments
+          </Button>
+        )}
       </div>
 
       {isError ? (

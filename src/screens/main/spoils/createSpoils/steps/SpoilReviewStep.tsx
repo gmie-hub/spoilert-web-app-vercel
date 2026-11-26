@@ -15,7 +15,7 @@ interface SpoilReviewStepProps {
   outline: OutlineData;
   selectedType: SpoilTypeOption;
   onPrevious: () => void;
-  onSubmit: () => void;
+  onSubmit: () => void | Promise<void>;
   isEditMode?: boolean;
   spoilId?: number | string | null;
   hasCertificate?: boolean;

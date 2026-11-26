@@ -24,7 +24,7 @@ const Navigator = ({ answered, current, onSelect }: NavigatorProps) => {
     >
       <h2 className="text-lg font-semibold text-black">Question Navigator</h2>
 
-      <p className="mt-3 text-sm text-gray">
+      <p className="mt-4 text-sm text-gray">
         {savedCount} {savedCount === 1 ? "answer" : "answers"} saved ·{" "}
         {answered.length - savedCount} unanswered
       </p>

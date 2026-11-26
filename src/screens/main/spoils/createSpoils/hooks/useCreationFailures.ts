@@ -5,6 +5,10 @@ import { useCallback, useRef, useState } from "react";
 import toast from "react-hot-toast";
 
 import {
+  endUploadSession,
+  startUploadSession,
+} from "@spt/store/uploadProgressStore";
+import {
   type CreationFailure,
   getApiErrorMessage,
 } from "@spt/utils/creationFailures";
@@ -61,6 +65,9 @@ export const useCreationFailures = () => {
 
   const retryFailure = async (failure: CreationFailure) => {
     setRetryingFailureId(failure.id);
+    // Recreating lessons sends their files again; the issues modal shows how
+    // far that upload has got. Files join the list as their request starts.
+    const uploadSessionId = startUploadSession();
 
     try {
       await failure.retry();
@@ -83,6 +90,7 @@ export const useCreationFailures = () => {
         ),
       );
     } finally {
+      endUploadSession(uploadSessionId);
       setRetryingFailureId(null);
     }
   };

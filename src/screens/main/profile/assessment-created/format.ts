@@ -66,6 +66,13 @@ export const formatResultDate = (iso: string) => {
   return `${RESULT_MONTHS[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
 };
 
+/**
+ * A percentage to two decimal places, as the API gives it, and never rounded to
+ * a whole number: 6.67 → "6.67", 80 → "80" (no "80.00").
+ */
+export const formatPercent = (value: number) =>
+  String(Math.round(value * 100) / 100);
+
 /** Seconds → "8m 32s", or "1h 5m 3s" when it ran past an hour. */
 export const formatDuration = (totalSeconds: number) => {
   const seconds = Math.max(0, Math.round(totalSeconds));

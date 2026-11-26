@@ -4,7 +4,7 @@ import { useId } from "react";
 
 import {
   Field,
-  TextInput,
+  TextAreaInput,
 } from "@spt/screens/main/assessmentPortal/formControls";
 
 import type { TakeQuestion } from "./types";
@@ -17,14 +17,14 @@ interface QuestionBodyProps {
 }
 
 // The question in its tinted box, and the way to answer it: the options as a
-// list of radio rows, or a field for a fill-in-the-blank. Long text wraps rather
-// than widening the page.
+// list of radio rows, or an answer box for a fill-in-the-blank. Long text wraps
+// rather than widening the page.
 const QuestionBody = ({ question, answer, onAnswer }: QuestionBodyProps) => {
   const inputId = useId();
 
   return (
     <>
-      <p className="mt-4 whitespace-pre-line break-words rounded-xl bg-blue-lightest px-4 py-4 text-sm leading-6 text-black sm:text-base">
+      <p className="mt-6 whitespace-pre-line break-words rounded-xl bg-blue-lightest px-4 py-4 text-sm leading-6 text-black sm:text-base">
         {question.text}
       </p>
 
@@ -32,7 +32,7 @@ const QuestionBody = ({ question, answer, onAnswer }: QuestionBodyProps) => {
         <div
           role="radiogroup"
           aria-label="Choose an answer"
-          className="mt-4 flex flex-col gap-3"
+          className="mt-6 flex flex-col gap-3 sm:gap-6"
         >
           {question.options.map((option) => {
             const selected = answer === option.id;
@@ -69,13 +69,14 @@ const QuestionBody = ({ question, answer, onAnswer }: QuestionBodyProps) => {
           })}
         </div>
       ) : (
-        <div className="mt-4">
-          <Field id={inputId} label="Your answer">
-            <TextInput
+        <div className="mt-6">
+          <Field id={inputId} label="Answer">
+            <TextAreaInput
               id={inputId}
               value={answer}
               onChange={onAnswer}
-              placeholder="Type your answer here"
+              placeholder="Type in your answer here"
+              height="h-[88px]"
             />
           </Field>
         </div>

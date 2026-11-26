@@ -4,6 +4,17 @@ import { AUTH_STORAGE_KEY, useAuthStore } from "@spt/store/authStore";
 import { useLoginModalStore } from "@spt/store/loginModalStore";
 import { isAuthRequiredBody, isPublicAuthPath } from "@spt/utils/authRequired";
 
+declare module "axios" {
+  interface AxiosRequestConfig {
+    /**
+     * For a call a signed-out visitor makes too (the home page's public
+     * lists): if the API still answers "please login", the call just fails
+     * instead of opening the login modal on someone who only came to browse.
+     */
+    skipLoginPrompt?: boolean;
+  }
+}
+
 export const api: AxiosInstance = axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_BASE_URL,
   env: {
@@ -70,6 +81,7 @@ function promptLoginIfRequired(
   config?: InternalAxiosRequestConfig,
 ) {
   if (typeof window === "undefined") return;
+  if (config?.skipLoginPrompt) return;
   if (!isAuthRequiredBody(body)) return;
   if (isPublicAuthPath(window.location.pathname)) return;
   if (wasSentWithOldCredentials(config)) return;
