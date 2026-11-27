@@ -12,6 +12,12 @@ declare module "axios" {
      * instead of opening the login modal on someone who only came to browse.
      */
     skipLoginPrompt?: boolean;
+    /**
+     * Sent where a login's token goes, `Authorization: Bearer …`, but only
+     * when no one is logged in: the token a shared assessment link brings
+     * (`?token=`). A logged-in user's own token still goes instead.
+     */
+    guestToken?: string | null;
   }
 }
 
@@ -39,6 +45,10 @@ api.interceptors.request.use(
         }
       }
     }
+
+    // No one logged in: the token the page was given stands in for theirs.
+    if (!token && config.guestToken) token = config.guestToken;
+
     config.headers = {
       Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",

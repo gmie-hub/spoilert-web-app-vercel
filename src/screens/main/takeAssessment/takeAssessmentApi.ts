@@ -24,6 +24,11 @@ import type {
 // private one the learner wasn't invited to, one they have already taken); the
 // page shows it.
 //
+// Each takes the `linkToken`, the one the assessment's link brought
+// (`?token=`; the mobile app opens the page with its login's). When no one is
+// logged in it goes where a login's token goes, `Authorization: Bearer …`
+// (`guestToken`); a logged-in user's own token still goes instead.
+//
 // The attempt belongs to the server: it should start the clock on `start`, hand
 // back when it ends, and refuse answers that arrive after it.
 
@@ -54,15 +59,11 @@ const readableLoadError = (error: unknown) =>
 
 /**
  * One assessment's details; `null` when it doesn't exist or isn't open to them.
- *
- * `accessToken` is the one a shared link carries (`?token=`). It lets someone
- * in without logging in, so it goes with the request (under the link's own
- * name, `token`; rename it here if the API reads another) and no login prompt
- * is opened on them.
+ * Someone with the link's token gets no login prompt.
  */
 export const fetchAssessmentOverview = async (
   id: string,
-  accessToken: string | null = null,
+  linkToken: string | null = null,
 ): Promise<AssessmentOverview | null> => {
   if (!id.trim()) return null;
 
@@ -71,8 +72,8 @@ export const fetchAssessmentOverview = async (
       status?: boolean;
       data?: ApiAssessmentDetail | null;
     }>(`/assessments/${encodeURIComponent(id)}`, {
-      params: accessToken ? { token: accessToken } : undefined,
-      skipLoginPrompt: Boolean(accessToken),
+      guestToken: linkToken,
+      skipLoginPrompt: Boolean(linkToken),
     });
 
     const assessment = data?.status === false ? null : data?.data;
@@ -87,8 +88,9 @@ export const fetchAssessmentOverview = async (
 interface StartOptions {
   /** What they filled in under "Before You Begin", by the label the tutor gave each detail. */
   info: Record<string, string>;
-  /** The link's token, or the assessment's own when the link had none. */
-  accessToken: string | null;
+  linkToken: string | null;
+  /** The assessment's own `access_token`, from its details. */
+  assessmentToken: string | null;
   /** The assessment's, for when the response doesn't say when the attempt ends. */
   timeLimitMinutes: number;
 }
@@ -99,11 +101,14 @@ interface StartOptions {
  */
 export const startAssessment = async (
   id: string,
-  { info, accessToken, timeLimitMinutes }: StartOptions,
+  { info, linkToken, assessmentToken, timeLimitMinutes }: StartOptions,
 ): Promise<StartedAttempt> => {
   const body: Record<string, unknown> = {};
 
-  if (accessToken) body.token = accessToken;
+  // The API refuses a start without it ("The token field is required."): the
+  // assessment's own token, or the link's when the details didn't send one.
+  const token = assessmentToken ?? linkToken;
+  if (token) body.token = token;
   // The "Before You Begin" answers, under the assessment's own name for the
   // fields; rename it here if the API reads another.
   if (Object.keys(info).length > 0) body.additional_details = info;
@@ -114,7 +119,11 @@ export const startAssessment = async (
       error?: string;
       message?: string;
       data?: unknown;
-    }>(`/assessments/attempts/${encodeURIComponent(id)}/start`, body);
+    }>(
+      `/assessments/attempts/${encodeURIComponent(id)}/start`,
+      body,
+      { guestToken: linkToken },
+    );
 
     // The API can report a failure in a 200 body as well.
     if (data?.status === false) {
@@ -147,17 +156,22 @@ export const saveAnswer = async (
   attemptId: string,
   questionId: string,
   answer: string,
+  linkToken: string | null,
 ) => {
   try {
     const { data } = await api.post<{
       status?: boolean;
       error?: string;
       message?: string;
-    }>(`/assessments/attempts/answers/${encodeURIComponent(attemptId)}/save`, {
-      // The API's ids are numbers.
-      question_id: /^\d+$/.test(questionId) ? Number(questionId) : questionId,
-      answer,
-    });
+    }>(
+      `/assessments/attempts/answers/${encodeURIComponent(attemptId)}/save`,
+      {
+        // The API's ids are numbers.
+        question_id: /^\d+$/.test(questionId) ? Number(questionId) : questionId,
+        answer,
+      },
+      { guestToken: linkToken },
+    );
 
     if (data?.status === false) {
       throw new Error(data.error || data.message || SAVE_FAILED);
@@ -175,13 +189,20 @@ const SUBMIT_FAILED = "We couldn't submit your assessment. Please try again.";
  * Hands in the attempt (`POST /assessments/attempts/submit/{attemptId}`), once
  * every answer has been saved.
  */
-export const submitAttempt = async (attemptId: string) => {
+export const submitAttempt = async (
+  attemptId: string,
+  linkToken: string | null,
+) => {
   try {
     const { data } = await api.post<{
       status?: boolean;
       error?: string;
       message?: string;
-    }>(`/assessments/attempts/submit/${encodeURIComponent(attemptId)}`);
+    }>(
+      `/assessments/attempts/submit/${encodeURIComponent(attemptId)}`,
+      undefined,
+      { guestToken: linkToken },
+    );
 
     if (data?.status === false) {
       throw new Error(data.error || data.message || SUBMIT_FAILED);
@@ -206,10 +227,12 @@ export const fetchAttemptResult = async ({
   attemptId,
   questionCount,
   startedAt,
+  linkToken,
 }: {
   attemptId: string;
   questionCount: number;
   startedAt: string | null;
+  linkToken: string | null;
 }): Promise<AssessmentOutcome> => {
   try {
     const { data } = await api.get<{
@@ -219,6 +242,7 @@ export const fetchAttemptResult = async ({
       data?: unknown;
     }>("/assessments/attempts/results", {
       params: { assessment_attempt_id: attemptId },
+      guestToken: linkToken,
     });
 
     if (data?.status === false) {

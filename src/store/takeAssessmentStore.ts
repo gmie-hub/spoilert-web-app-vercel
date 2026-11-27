@@ -10,6 +10,11 @@ import type {
 export interface Attempt {
   assessmentId: string;
   attemptId: string;
+  /**
+   * The token the assessment's link brought (`?token=`), for the questions
+   * page's requests when no one is logged in.
+   */
+  linkToken: string | null;
   title: string;
   organization: string | null;
   /** ISO. When the clock stops; null when there's no limit. */
@@ -39,6 +44,8 @@ interface TakeAssessmentState {
   /** The result of the attempt just handed in, for the result page. */
   outcome: FinishedAttempt | null;
   begin: (attempt: Omit<Attempt, "answers" | "current" | "startedAt">) => void;
+  /** The link was opened again, with this token, while the attempt is under way. */
+  setLinkToken: (linkToken: string) => void;
   setAnswer: (questionId: string, value: string) => void;
   goTo: (index: number) => void;
   markSubmitted: () => void;
@@ -64,6 +71,10 @@ export const useTakeAssessmentStore = create<TakeAssessmentState>()(
           },
           outcome: null,
         }),
+      setLinkToken: (linkToken) =>
+        set((state) =>
+          state.attempt ? { attempt: { ...state.attempt, linkToken } } : {},
+        ),
       setAnswer: (questionId, value) =>
         set((state) =>
           state.attempt

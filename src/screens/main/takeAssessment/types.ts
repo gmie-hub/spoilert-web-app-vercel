@@ -32,7 +32,7 @@ export interface AssessmentOverview {
    * it ("Matric Number", "Employee ID"…). Empty when nothing is asked.
    */
   requestedInfo: string[];
-  /** The assessment's own access token; starting it sends this when the link had none. */
+  /** The assessment's own access token; starting it sends this as `token`. */
   accessToken: string | null;
   /** How many times one learner may take it; null when it sets no limit. */
   attemptsAllowed: number | null;

@@ -48,10 +48,14 @@ const QuestionsPage = ({ assessmentId }: { assessmentId: string }) => {
   const setAnswer = useTakeAssessmentStore((state) => state.setAnswer);
   const goTo = useTakeAssessmentStore((state) => state.goTo);
   const attempt = stored?.assessmentId === assessmentId ? stored : null;
+  // Sent by every request here when no one is logged in. Missing on an attempt
+  // begun before the page kept it.
+  const linkToken = attempt?.linkToken ?? null;
 
   const remaining = useRemainingSeconds(attempt?.endsAt ?? null);
-  const { queue, flushTyping, saveAll } = useAnswerSaver(
+  const { queue, flushTyping, saveAll, whenSaved } = useAnswerSaver(
     attempt?.attemptId ?? null,
+    linkToken,
   );
 
   const [confirming, setConfirming] = useState(false);
@@ -87,7 +91,7 @@ const QuestionsPage = ({ assessmentId }: { assessmentId: string }) => {
           );
         }
 
-        await submitAttempt(attempt.attemptId);
+        await submitAttempt(attempt.attemptId, linkToken);
         useTakeAssessmentStore.getState().markSubmitted();
       }
 
@@ -96,6 +100,7 @@ const QuestionsPage = ({ assessmentId }: { assessmentId: string }) => {
         questionCount: attempt.questions.length,
         // Missing on an attempt begun before the page kept it.
         startedAt: attempt.startedAt ?? null,
+        linkToken,
       });
 
       finishedRef.current = true;
@@ -113,7 +118,7 @@ const QuestionsPage = ({ assessmentId }: { assessmentId: string }) => {
       // or the clock ran out.
       setConfirming(true);
     }
-  }, [attempt, router, saveAll]);
+  }, [attempt, linkToken, router, saveAll]);
 
   // The clock has run out: nothing more can be answered.
   const isTimeUp = remaining === 0;
@@ -165,6 +170,22 @@ const QuestionsPage = ({ assessmentId }: { assessmentId: string }) => {
     }
   };
 
+  // A picked option, once it's saved, moves them on to the next question:
+  // not when the save failed, when they've moved on already or picked again
+  // since, or on the last question. A typed answer doesn't, as it's saved
+  // whenever the typing pauses, mid-sentence too; Next takes them on.
+  const moveOnOnceSaved = async (questionId: string) => {
+    if (!(await whenSaved(questionId))) return;
+
+    const now = useTakeAssessmentStore.getState().attempt;
+    if (!now || now.attemptId !== attempt.attemptId) return;
+
+    const index = now.questions.findIndex((item) => item.id === questionId);
+    if (index === now.current && index < now.questions.length - 1) {
+      changeQuestion(index + 1);
+    }
+  };
+
   return (
     <PageFrame crumb={attempt.title}>
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-10">
@@ -191,6 +212,10 @@ const QuestionsPage = ({ assessmentId }: { assessmentId: string }) => {
 
               setAnswer(question.id, value);
               queue(question, value);
+
+              if (question.type === "multiple-choice") {
+                void moveOnOnceSaved(question.id);
+              }
             }}
           />
 

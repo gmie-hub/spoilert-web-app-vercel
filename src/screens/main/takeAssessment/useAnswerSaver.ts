@@ -26,10 +26,15 @@ const toApiAnswer = (question: TakeQuestion, value: string) =>
  * One question's saves go one after another, so an older answer never lands
  * after a newer one. A failed save is said once and tried again by the next
  * save of that question, or by `saveAll` before the attempt is handed in. An
- * answer that is cleared isn't sent; there is nothing to save.
+ * answer that is cleared isn't sent; there is nothing to save. `linkToken` is
+ * the one the assessment's link brought, sent when no one is logged in.
  */
-export const useAnswerSaver = (attemptId: string | null) => {
+export const useAnswerSaver = (
+  attemptId: string | null,
+  linkToken: string | null,
+) => {
   const attemptIdRef = useRef(attemptId);
+  const linkTokenRef = useRef(linkToken);
   /** What should be on the server, by question id. */
   const latest = useRef(new Map<string, string>());
   /** What the server has confirmed, by question id. */
@@ -39,7 +44,8 @@ export const useAnswerSaver = (attemptId: string | null) => {
 
   useEffect(() => {
     attemptIdRef.current = attemptId;
-  }, [attemptId]);
+    linkTokenRef.current = linkToken;
+  }, [attemptId, linkToken]);
 
   const send = useCallback((questionId: string) => {
     window.clearTimeout(timers.current.get(questionId));
@@ -53,7 +59,7 @@ export const useAnswerSaver = (attemptId: string | null) => {
       if (!id || !answer || answer === saved.current.get(questionId)) return;
 
       try {
-        await saveAnswer(id, questionId, answer);
+        await saveAnswer(id, questionId, answer, linkTokenRef.current);
         saved.current.set(questionId, answer);
       } catch (error) {
         toast.error(
@@ -116,8 +122,20 @@ export const useAnswerSaver = (attemptId: string | null) => {
     [send],
   );
 
+  /**
+   * Waits for the question's saves so far, then says whether its latest
+   * answer is on the server: not after a failed save, nor while a newer
+   * answer is still on its way.
+   */
+  const whenSaved = useCallback(async (questionId: string) => {
+    await queues.current.get(questionId);
+
+    const answer = latest.current.get(questionId);
+    return Boolean(answer) && saved.current.get(questionId) === answer;
+  }, []);
+
   // Leaving the page mid-typing still saves what was typed.
   useEffect(() => () => flushTyping(), [flushTyping]);
 
-  return { queue, flushTyping, saveAll };
+  return { queue, flushTyping, saveAll, whenSaved };
 };
