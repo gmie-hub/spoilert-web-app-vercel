@@ -41,6 +41,8 @@ const VerifyIdentity = ({ onNext, userVerificationDetails }: { onNext: () => voi
     useVerifyIdentityMutation();
 
   const [isNigeria, setIsNigeria] = useState(false);
+  // 0–100 while the document is uploading, otherwise null.
+  const [uploadPercent, setUploadPercent] = useState<number | null>(null);
 
   useEffect(() => {
     const country = localStorage.getItem("selectedCountry");
@@ -64,10 +66,17 @@ const VerifyIdentity = ({ onNext, userVerificationDetails }: { onNext: () => voi
     }
 
     // ✅ endpoint auto handles NG vs others internally
+    setUploadPercent(0);
     try {
-      await verifyIdentityHandler({ image: values.docImage }, actions.setSubmitting);
+      await verifyIdentityHandler(
+        { image: values.docImage, onProgress: setUploadPercent },
+        actions.setSubmitting,
+      );
+      setUploadPercent(null);
       onNext();
     } catch (error: any) {
+      setUploadPercent(null);
+
       const message =
         error?.response?.data?.error ||
         error?.response?.data?.message ||
@@ -99,7 +108,14 @@ const VerifyIdentity = ({ onNext, userVerificationDetails }: { onNext: () => voi
             step={3}
             totalSteps={4}
             title="Verify Your Identity"
-            buttonLabel={isLoading ? "Verifying..." : "Verify"}
+            buttonLabel={
+              !isLoading
+                ? "Verify"
+                : uploadPercent !== null && uploadPercent < 100
+                  ? `Uploading ${uploadPercent}%`
+                  : "Verifying..."
+            }
+            buttonDisabled={isLoading}
             onButtonClick={() =>
               document
                 .querySelector<HTMLFormElement>("form")
@@ -149,6 +165,7 @@ const VerifyIdentity = ({ onNext, userVerificationDetails }: { onNext: () => voi
                 }
                 placeholder="Upload Image or PDF"
                 accept=".png,.jpg,.jpeg,.pdf"
+                uploadPercent={uploadPercent}
               />
 
             </div>

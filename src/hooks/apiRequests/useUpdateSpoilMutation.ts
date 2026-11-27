@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 
 import type { ApiErrorResponse } from "@spt/types/error";
-import api from "@spt/utils/apiClient";
+import postMultipart from "@spt/utils/postMultipart";
 
 import type { AxiosError } from "axios";
 import type { FormikValues } from "formik";
@@ -17,15 +17,10 @@ interface UpdateSpoilResponse {
 export const useUpdateSpoilMutation = () => {
   const queryClient = useQueryClient();
 
-  const updateSpoil = async ({ id, payload }: { id: number | string; payload: FormData }):
-    Promise<UpdateSpoilResponse> => {
-    // backend expects a POST with _method=patch for legacy compatibility
-    return (
-      await api.post(`/spoils/${id}`, payload, {
-        headers: { "Content-Type": "multipart/form-data" },
-      })
-    ).data;
-  };
+  // backend expects a POST with _method=patch for legacy compatibility. A new
+  // cover reports its progress to the running upload session.
+  const updateSpoil = ({ id, payload }: { id: number | string; payload: FormData }) =>
+    postMultipart<UpdateSpoilResponse>(`/spoils/${id}`, payload);
 
   const mutation = useMutation<
     UpdateSpoilResponse,

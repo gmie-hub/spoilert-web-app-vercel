@@ -6,6 +6,7 @@ import Image from "next/image";
 import { FiPaperclip, FiSmile } from "react-icons/fi";
 
 import SendIcon from "@spt/assets/icons/send.svg";
+import UploadProgress from "@spt/components/uploadProgress";
 import useCreateCommunityCommentMutation from "@spt/hooks/apiRequests/useCreateCommunityCommentMutation";
 import useCreateCommunityPostMutation from "@spt/hooks/apiRequests/useCreateCommunityPostMutation";
 
@@ -20,6 +21,8 @@ interface CommunityComposerProps {
 const CommunityComposer = ({ placeholder, communityId, isComment = false, postId = null }: CommunityComposerProps) => {
   const [text, setText] = useState("");
   const [files, setFiles] = useState<File[]>([]);
+  // 0–100 while the attachments are uploading, otherwise null.
+  const [uploadPercent, setUploadPercent] = useState<number | null>(null);
   const { createPostHandler, isLoading } = useCreateCommunityPostMutation();
   const { createCommentHandler, isLoading: creatingComment } = useCreateCommunityCommentMutation();
   
@@ -50,14 +53,21 @@ const CommunityComposer = ({ placeholder, communityId, isComment = false, postId
     if (communityId) form.append("community_id", String(communityId));
     files.forEach((f) => form.append("files[]", f));
 
+    const hasFiles = files.length > 0;
+    if (hasFiles) setUploadPercent(0);
+
     try {
-      await createPostHandler(form);
+      await createPostHandler(form, hasFiles ? { onProgress: setUploadPercent } : {});
       setText("");
       setFiles([]);
     } catch {
       // error handled by hook
+    } finally {
+      setUploadPercent(null);
     }
   };
+
+  const isUploading = uploadPercent !== null;
 
   return (
     <div className="flex gap-2 items-center mt-4">
@@ -80,11 +90,19 @@ const CommunityComposer = ({ placeholder, communityId, isComment = false, postId
             className="flex-1 border-none bg-transparent text-sm text-[#1F2933] outline-none placeholder:text-[#A0A9B2]"
           />
           {!isComment ? (
-            <label className="text-[#76828D] transition hover:text-[#0B5368] cursor-pointer" aria-label="Attach file">
+            <label
+              className={`text-[#76828D] transition ${
+                isUploading ? "pointer-events-none opacity-50" : "cursor-pointer hover:text-[#0B5368]"
+              }`}
+              aria-label="Attach file"
+              aria-disabled={isUploading}
+            >
               <input
                 type="file"
                 className="hidden"
                 multiple
+                // The files can't change while they're uploading.
+                disabled={isUploading}
                 onChange={(e) => {
                   const chosen = e.target.files ? Array.from(e.target.files) : [];
                   setFiles(chosen);
@@ -95,11 +113,21 @@ const CommunityComposer = ({ placeholder, communityId, isComment = false, postId
           ) : null}
         </div>
         {files.length > 0 ? (
-          <div className="mt-2 flex gap-2">
+          <div className="mt-2 flex flex-wrap gap-2">
             {files.map((f, i) => (
-              <div key={i} className="rounded bg-[#F3F6F8] px-2 py-1 text-xs">{f.name}</div>
+              <div key={i} className="max-w-full truncate rounded bg-[#F3F6F8] px-2 py-1 text-xs" title={f.name}>
+                {f.name}
+              </div>
             ))}
           </div>
+        ) : null}
+        {uploadPercent !== null ? (
+          <UploadProgress
+            className="mt-3"
+            caption={`Uploading ${files.length} ${files.length === 1 ? "file" : "files"}…`}
+            label="Attachment upload"
+            percent={uploadPercent}
+          />
         ) : null}
       </div>
 

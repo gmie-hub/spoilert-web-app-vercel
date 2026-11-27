@@ -220,6 +220,14 @@ export const UndoIcon = createIcon(
   </>,
 );
 
+// A circular arrow: another go.
+export const RetryIcon = createIcon(
+  <>
+    <path d="M20.5 4.5v5h-5" />
+    <path d="M19.4 14.5A8 8 0 1 1 17.7 6.3l2.8 3.2" />
+  </>,
+);
+
 export const LinkIcon = createIcon(
   <>
     <path d="M10.5 13.5a4 4 0 0 0 5.66 0l3.2-3.2a4 4 0 0 0-5.66-5.66l-1.1 1.1" />

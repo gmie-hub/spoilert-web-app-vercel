@@ -6,6 +6,8 @@ import { FiAlertTriangle, FiCheckCircle } from "react-icons/fi";
 
 import Button from "@spt/components/button";
 import Modal from "@spt/components/modal";
+import UploadProgress from "@spt/components/uploadProgress";
+import { useUploadSummary } from "@spt/store/uploadProgressStore";
 import type { CreationFailure } from "@spt/utils/creationFailures";
 
 interface CreationIssuesModalProps {
@@ -33,6 +35,10 @@ const CreationIssuesModal: FC<CreationIssuesModalProps> = ({
 }) => {
   const hasFailures = failures.length > 0;
   const isRetrying = retryingFailureId !== null;
+  // Recreating lessons sends their files again.
+  const uploadSummary = useUploadSummary();
+  const retryUploadPercent =
+    isRetrying && uploadSummary.files.length > 0 ? uploadSummary.percent : null;
 
   return (
     <Modal
@@ -79,6 +85,15 @@ const CreationIssuesModal: FC<CreationIssuesModalProps> = ({
               </div>
             </div>
 
+            {retryingFailureId === failure.id && retryUploadPercent !== null && (
+              <UploadProgress
+                className="mt-3"
+                caption="Uploading files…"
+                label={`${failure.label} upload`}
+                percent={retryUploadPercent}
+              />
+            )}
+
             <Button
               variant="darkBlue"
               disabled={isRetrying}
@@ -87,9 +102,13 @@ const CreationIssuesModal: FC<CreationIssuesModalProps> = ({
                 isRetrying ? "cursor-not-allowed" : ""
               }`}
             >
-              {retryingFailureId === failure.id
-                ? "Recreating..."
-                : failure.actionLabel}
+              <span className="tabular-nums">
+                {retryingFailureId !== failure.id
+                  ? failure.actionLabel
+                  : retryUploadPercent === null
+                    ? "Recreating..."
+                    : `Recreating... ${retryUploadPercent}%`}
+              </span>
             </Button>
           </div>
         ))}

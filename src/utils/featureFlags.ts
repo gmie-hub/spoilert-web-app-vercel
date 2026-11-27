@@ -7,4 +7,4 @@
  * false = those buttons/sections are not rendered.
  * true  = they show again. Nothing else needs to change.
  */
-export const SHOW_ASSESSMENTS = false;
+export const SHOW_ASSESSMENTS = true;

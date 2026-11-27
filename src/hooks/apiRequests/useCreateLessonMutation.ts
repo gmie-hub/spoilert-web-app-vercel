@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 
 import type { ApiErrorResponse } from "@spt/types/error";
-import api from "@spt/utils/apiClient";
+import postMultipart from "@spt/utils/postMultipart";
 
 import type { AxiosError } from "axios";
 
@@ -16,13 +16,9 @@ interface CreateLessonResponse {
 export const useCreateLessonMutation = () => {
   const queryClient = useQueryClient();
 
-  const createLesson = async (payload: FormData): Promise<CreateLessonResponse> => {
-    return (
-      await api.post("/lessons", payload, {
-        headers: { "Content-Type": "multipart/form-data" },
-      })
-    ).data;
-  };
+  // Lesson files report their progress to the publish flow's upload session.
+  const createLesson = (payload: FormData) =>
+    postMultipart<CreateLessonResponse>("/lessons", payload);
 
   const mutation = useMutation<
     CreateLessonResponse,

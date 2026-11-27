@@ -17,30 +17,66 @@ import { useTakeAssessmentStore } from "@spt/store/takeAssessmentStore";
 import { authHref } from "@spt/utils/postAuthRedirect";
 
 import AssessmentMessage from "./AssessmentMessage";
+import {
+  IN_PROGRESS_TEXT,
+  attemptAllowance,
+  attemptsLeftText,
+  noAttemptsLeftText,
+} from "./attempts";
 import BeforeYouBeginModal from "./BeforeYouBeginModal";
 import IntroCard from "./IntroCard";
 import IntroSkeleton from "./IntroSkeleton";
 import PageFrame from "./PageFrame";
+import ScheduledNotice from "./ScheduledNotice";
 import { startAssessment } from "./takeAssessmentApi";
 import { useAssessmentOverview } from "./useAssessmentOverview";
 import { useIsClient } from "./useIsClient";
+import { useRemainingSeconds } from "./useRemainingSeconds";
+
+// A plain button: the shared one grows on hover, which a button that can't be
+// pressed shouldn't.
+const UnavailableButton = ({ children }: { children: string }) => (
+  <button
+    type="button"
+    disabled
+    className="w-full cursor-not-allowed rounded-xl bg-blue/40 px-6 py-3 font-semibold text-white"
+  >
+    {children}
+  </button>
+);
+
+const ActionNote = ({ children }: { children: string }) => (
+  <p className="text-center text-sm leading-6 text-gray">{children}</p>
+);
 
 interface AssessmentIntroPageProps {
   assessmentId: string;
   /** The email a private assessment's invitation was sent to, from its link. */
   invitedEmail: string | null;
+  /** From a shared link (`?token=`); lets them start without logging in. */
+  accessToken?: string | null;
 }
 
-// An assessment's own page. Signed out, it asks the learner to sign up or log in
-// and brings them back here; signed in, it starts the attempt, first asking for
-// whatever details the tutor wants tied to it.
+// An assessment's own page, in one of three states:
+// - scheduled and not open yet: a countdown and "Not Available Yet", for
+//   everyone. At zero it turns into one of the other two by itself;
+// - logged in, or carrying the link's token: "Start Assessment", which first
+//   asks for whatever details the tutor wants tied to the attempt. A signed-in
+//   learner is told how many of the allowed attempts they have left, can
+//   continue one still running, and can't start once none are left;
+// - neither: Sign Up / Log In, which bring the learner back here.
 const AssessmentIntroPage = ({
   assessmentId,
   invitedEmail,
+  accessToken = null,
 }: AssessmentIntroPageProps) => {
   const router = useRouter();
-  const { overview, isLoading, isError, errorMessage } =
-    useAssessmentOverview(assessmentId);
+  const { overview, isLoading, isError, errorMessage } = useAssessmentOverview(
+    assessmentId,
+    accessToken,
+  );
+  const opensIn = useRemainingSeconds(overview?.premiereAt ?? null);
+  const isScheduled = opensIn !== null && opensIn > 0;
 
   const user = useAuthStore((state) => state.user);
   const hasHydrated = useAuthStore((state) => state.hasHydrated);
@@ -51,6 +87,16 @@ const AssessmentIntroPage = ({
     (state) => isClient && state.attempt?.assessmentId === assessmentId,
   );
 
+  // Only the signed-in learner's own attempts are counted; someone with just
+  // the link's token can't be told apart from anyone else.
+  const allowance = overview
+    ? attemptAllowance(overview, user ? String(user.id) : null, Date.now())
+    : null;
+  // One under way, in this tab or (by the API's account) elsewhere.
+  const canContinue = resuming || Boolean(allowance?.inProgress);
+  const outOfAttempts =
+    Boolean(user) && allowance?.remaining === 0 && !canContinue;
+
   const [askingForInfo, setAskingForInfo] = useState(false);
   const [isStarting, setIsStarting] = useState(false);
 
@@ -60,7 +106,13 @@ const AssessmentIntroPage = ({
     setIsStarting(true);
 
     try {
-      const started = await startAssessment(overview.id, info);
+      const started = await startAssessment(overview.id, {
+        info,
+        // From a home card there's no token in the link; the assessment's own
+        // is sent instead.
+        accessToken: accessToken ?? overview.accessToken,
+        timeLimitMinutes: overview.timeLimitMinutes,
+      });
 
       useTakeAssessmentStore.getState().begin({
         assessmentId: overview.id,
@@ -82,14 +134,15 @@ const AssessmentIntroPage = ({
   };
 
   const handleStart = () => {
-    if (!overview) return;
+    if (!overview || isScheduled || outOfAttempts) return;
 
     if (resuming) {
       router.push(assessmentQuestionsPath(overview.id));
       return;
     }
 
-    if (overview.requestedInfo.length > 0) {
+    // Continuing one: their details went with it when it was started.
+    if (overview.requestedInfo.length > 0 && !canContinue) {
       setAskingForInfo(true);
       return;
     }
@@ -97,13 +150,33 @@ const AssessmentIntroPage = ({
     void begin({});
   };
 
+  const backToHome = (
+    <Button
+      variant="outline"
+      className="w-full"
+      onClick={() => router.push("/")}
+    >
+      Back to Home
+    </Button>
+  );
+
   const renderActions = () => {
-    // Until the saved login has loaded we can't tell which buttons to show.
-    if (!hasHydrated) {
+    if (isScheduled) {
+      return (
+        <>
+          <UnavailableButton>Not Available Yet</UnavailableButton>
+          {backToHome}
+        </>
+      );
+    }
+
+    // Until the saved login has loaded we can't tell which buttons to show,
+    // unless the link's token already lets them start.
+    if (!accessToken && !hasHydrated) {
       return <Bone className="h-12 w-full" rounded="rounded-xl" />;
     }
 
-    if (!user) {
+    if (!accessToken && !user) {
       const next = assessmentIntroPath(assessmentId);
 
       return (
@@ -131,24 +204,34 @@ const AssessmentIntroPage = ({
       );
     }
 
+    if (outOfAttempts && allowance?.allowed) {
+      return (
+        <>
+          <ActionNote>{noAttemptsLeftText(allowance.allowed)}</ActionNote>
+          <UnavailableButton>No Attempts Left</UnavailableButton>
+          {backToHome}
+        </>
+      );
+    }
+
+    let note: string | null = null;
+    if (canContinue) note = IN_PROGRESS_TEXT;
+    else if (user && allowance) note = attemptsLeftText(allowance);
+
     return (
       <>
+        {note && <ActionNote>{note}</ActionNote>}
+
         <Button
           variant="darkBlue"
           className="w-full disabled:cursor-not-allowed disabled:opacity-60"
           disabled={isStarting}
           onClick={handleStart}
         >
-          {resuming ? "Continue Assessment" : "Start Assessment"}
+          {canContinue ? "Continue Assessment" : "Start Assessment"}
         </Button>
 
-        <Button
-          variant="outline"
-          className="w-full"
-          onClick={() => router.push("/")}
-        >
-          Back to Home
-        </Button>
+        {backToHome}
       </>
     );
   };
@@ -175,7 +258,20 @@ const AssessmentIntroPage = ({
       );
     }
 
-    return <IntroCard overview={overview} actions={renderActions()} />;
+    return (
+      <IntroCard
+        overview={overview}
+        notice={
+          isScheduled && overview.premiereAt ? (
+            <ScheduledNotice
+              premiereAt={overview.premiereAt}
+              secondsLeft={opensIn ?? 0}
+            />
+          ) : null
+        }
+        actions={renderActions()}
+      />
+    );
   };
 
   return (

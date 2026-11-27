@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 
 import type { ApiErrorResponse } from "@spt/types/error";
-import api from "@spt/utils/apiClient";
+import postMultipart, { type MultipartOptions } from "@spt/utils/postMultipart";
 
 import type { AxiosError } from "axios";
 
@@ -13,25 +13,25 @@ interface CreatePostResponse {
   data: any;
 }
 
+interface CreatePostVariables extends MultipartOptions {
+  payload: FormData;
+}
+
 export const useCreateCommunityPostMutation = () => {
   const queryClient = useQueryClient();
 
-  const createPost = async (payload: FormData): Promise<CreatePostResponse> => {
-    return (
-      await api.post("/communities/posts", payload, {
-        headers: { "Content-Type": "multipart/form-data" },
-      })
-    ).data;
-  };
+  const createPost = ({ payload, onProgress }: CreatePostVariables) =>
+    postMultipart<CreatePostResponse>("/communities/posts", payload, { onProgress });
 
-  const mutation = useMutation<CreatePostResponse, AxiosError<ApiErrorResponse>, FormData>({
+  const mutation = useMutation<CreatePostResponse, AxiosError<ApiErrorResponse>, CreatePostVariables>({
     mutationKey: ["create-community-post"],
     mutationFn: createPost,
   });
 
-  const createPostHandler = async (payload: FormData) => {
+  // `onProgress` follows the attached files as they upload.
+  const createPostHandler = async (payload: FormData, options: MultipartOptions = {}) => {
     try {
-      const res = await mutation.mutateAsync(payload);
+      const res = await mutation.mutateAsync({ payload, ...options });
       // Invalidate community posts so list refreshes
       try {
         queryClient.invalidateQueries({ queryKey: ["community-posts"] });

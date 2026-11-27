@@ -59,11 +59,11 @@
 import { useMutation } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 
-import api from "@spt/utils/apiClient";
+import postMultipart, { type MultipartOptions } from "@spt/utils/postMultipart";
 
 import type { AxiosError } from "axios";
 
-interface VerificationPayload {
+interface VerificationPayload extends MultipartOptions {
   image: File; // 👈 only send image now
 }
 
@@ -79,7 +79,7 @@ export const useVerifyIdentityMutation = () => {
     VerificationPayload
   >({
     mutationKey: ["verify-identity"],
-    mutationFn: async ({ image }: VerificationPayload) => {
+    mutationFn: async ({ image, onProgress }: VerificationPayload) => {
       const country = localStorage.getItem("selectedCountry");
 
       const type = country === "NG" ? "nin" : "id"; // 👈 auto logic
@@ -88,11 +88,10 @@ export const useVerifyIdentityMutation = () => {
       formData.append("type", type);
       formData.append("image", image);
 
-      return (
-        await api.post("/verifications", formData, {
-          headers: { "Content-Type": "multipart/form-data" },
-        })
-      ).data;
+      // `onProgress` follows the document as it uploads.
+      return postMultipart<VerificationResponse>("/verifications", formData, {
+        onProgress,
+      });
     },
   });
 

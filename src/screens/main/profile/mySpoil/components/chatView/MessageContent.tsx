@@ -2,6 +2,7 @@ import Image from "next/image";
 import { FiFile, FiLoader } from "react-icons/fi";
 
 import { formatFileSize } from "@spt/utils/chat/format";
+import { toUploadPercent } from "@spt/utils/uploadProgress";
 
 import { AudioPlayer } from "./AudioPlayer";
 
@@ -25,15 +26,39 @@ function MediaPlaceholder({ msg }: { msg: ChatMessage }) {
   );
 }
 
-function UploadBar({ progress }: { progress?: number }) {
+/**
+ * `progress` is 0–1. It stops at 99% until the message is delivered, since the
+ * file is fully sent a moment before it's saved. `overlay` sits on top of a
+ * photo or video, so the number gets a dark backing to stay readable.
+ */
+function UploadBar({ progress, overlay = false }: { progress?: number; overlay?: boolean }) {
   if (progress == null) return null;
+  const percent = toUploadPercent(progress, 1);
+
   return (
-    <div className="h-1 w-full rounded-full bg-white/60 overflow-hidden">
-      <div
-        className="h-full bg-[#0B5368] transition-[width] duration-200"
-        style={{ width: `${Math.round(progress * 100)}%` }}
-      />
-    </div>
+    <span className="flex w-full items-center gap-2">
+      <span
+        role="progressbar"
+        aria-label="Upload progress"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={percent}
+        className="block h-1 flex-1 rounded-full bg-white/60 overflow-hidden"
+      >
+        <span
+          className="block h-full bg-[#0B5368] transition-[width] duration-200"
+          style={{ width: `${percent}%` }}
+        />
+      </span>
+      <span
+        aria-hidden
+        className={`shrink-0 text-[11px] font-semibold leading-none tabular-nums ${
+          overlay ? "rounded-full bg-black/55 px-1.5 py-0.5 text-white" : "text-[#0B5368]"
+        }`}
+      >
+        {percent}%
+      </span>
+    </span>
   );
 }
 
@@ -69,7 +94,7 @@ export function MessageContent({ msg }: { msg: ChatMessage }) {
         />
         {uploading && (
           <span className="absolute inset-x-3 bottom-3">
-            <UploadBar progress={msg.uploadProgress} />
+            <UploadBar progress={msg.uploadProgress} overlay />
           </span>
         )}
       </a>
@@ -88,7 +113,7 @@ export function MessageContent({ msg }: { msg: ChatMessage }) {
         />
         {uploading && (
           <span className="absolute inset-x-3 bottom-3">
-            <UploadBar progress={msg.uploadProgress} />
+            <UploadBar progress={msg.uploadProgress} overlay />
           </span>
         )}
       </div>

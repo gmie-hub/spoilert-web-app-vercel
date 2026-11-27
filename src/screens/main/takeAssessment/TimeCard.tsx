@@ -13,7 +13,7 @@ interface TimeCardProps {
 // The clock, where the learner is, and a bar that fills as they get through the
 // questions.
 const TimeCard = ({ remaining, index, total }: TimeCardProps) => (
-  <div className="mt-5 rounded-xl bg-[#EAF1F4] p-4">
+  <div className="mt-6 rounded-xl bg-[#EAF1F4] p-4">
     <div className="flex items-center justify-between gap-3">
       <span className="flex min-w-0 items-center gap-2 text-sm text-gray sm:text-base">
         <ClockIcon size={22} className="shrink-0 text-yellow" />

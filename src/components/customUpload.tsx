@@ -5,6 +5,7 @@ import { useField } from "formik";
 import Image from "next/image";
 
 import DocIcon from "@spt/assets/icons/document-upload.svg";
+import UploadProgress from "@spt/components/uploadProgress";
 
 interface CustomUploadProps {
   name: string;
@@ -13,6 +14,8 @@ interface CustomUploadProps {
   accept?: string;
   maxSizeMB?: number;
   hasAsterisk?: boolean;
+  /** 0–100 while the chosen file is uploading; the file is locked meanwhile. */
+  uploadPercent?: number | null;
 }
 
 const CustomUpload = ({
@@ -22,13 +25,18 @@ const CustomUpload = ({
   accept = ".png,.jpg",
   maxSizeMB = 5,
   hasAsterisk = false,
+  uploadPercent = null,
 }: CustomUploadProps) => {
   const [field, meta, helpers] = useField(name);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   const hasError = Boolean(meta.touched && meta.error);
+  const isUploading = uploadPercent !== null;
 
-  const handleClick = () => inputRef.current?.click();
+  const handleClick = () => {
+    if (isUploading) return;
+    inputRef.current?.click();
+  };
 
   const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -39,6 +47,7 @@ const CustomUpload = ({
 
   const handleDrop = (event: React.DragEvent<HTMLDivElement>) => {
     event.preventDefault();
+    if (isUploading) return;
     const file = event.dataTransfer.files[0];
     if (file) helpers.setValue(file);
   };
@@ -60,6 +69,7 @@ const CustomUpload = ({
         accept={accept}
         ref={inputRef}
         onChange={handleChange}
+        disabled={isUploading}
         className="hidden"
       />
 
@@ -68,15 +78,17 @@ const CustomUpload = ({
         onClick={handleClick}
         onDrop={handleDrop}
         onDragOver={(e) => e.preventDefault()}
+        aria-disabled={isUploading}
         className={`
           h-12 w-full rounded-lg border bg-[#FBFBFB] px-3
-          flex items-center gap-3 cursor-pointer text-sm
+          flex items-center gap-3 text-sm
           ${hasError ? "border-red-500" : "border-gray-200"}
-          hover:border-teal-500 transition
+          ${isUploading ? "cursor-default" : "cursor-pointer hover:border-teal-500"}
+          transition
         `}
       >
         {/* Text */}
-        <div className="flex flex-col">
+        <div className="flex min-w-0 flex-col">
           <span className="font-semibold text-[var(--color-blue)] truncate">
             {field.value ? field.value.name : ""}
           </span>
@@ -88,6 +100,15 @@ const CustomUpload = ({
           )}
         </div>
       </div>
+
+      {isUploading && (
+        <UploadProgress
+          className="mt-1"
+          caption="Uploading…"
+          label={`${field.value?.name ?? "File"} upload`}
+          percent={uploadPercent}
+        />
+      )}
 
       {/* Error */}
       {hasError && (

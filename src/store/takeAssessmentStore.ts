@@ -12,8 +12,15 @@ export interface Attempt {
   attemptId: string;
   title: string;
   organization: string | null;
-  /** ISO. When the clock stops. */
-  endsAt: string;
+  /** ISO. When the clock stops; null when there's no limit. */
+  endsAt: string | null;
+  /** ISO. When it was started on this page, for the time spent. */
+  startedAt: string;
+  /**
+   * Handed in, though its result couldn't be read yet; trying again only
+   * reads the result.
+   */
+  submitted?: boolean;
   /** In the order they are asked. */
   questions: TakeQuestion[];
   /** A question's id → the option id picked, or the text typed. */
@@ -31,9 +38,10 @@ interface TakeAssessmentState {
   attempt: Attempt | null;
   /** The result of the attempt just handed in, for the result page. */
   outcome: FinishedAttempt | null;
-  begin: (attempt: Omit<Attempt, "answers" | "current">) => void;
+  begin: (attempt: Omit<Attempt, "answers" | "current" | "startedAt">) => void;
   setAnswer: (questionId: string, value: string) => void;
   goTo: (index: number) => void;
+  markSubmitted: () => void;
   /** Ends the attempt and keeps its result. */
   finish: (outcome: FinishedAttempt) => void;
   clear: () => void;
@@ -47,7 +55,15 @@ export const useTakeAssessmentStore = create<TakeAssessmentState>()(
       attempt: null,
       outcome: null,
       begin: (attempt) =>
-        set({ attempt: { ...attempt, answers: {}, current: 0 }, outcome: null }),
+        set({
+          attempt: {
+            ...attempt,
+            answers: {},
+            current: 0,
+            startedAt: new Date().toISOString(),
+          },
+          outcome: null,
+        }),
       setAnswer: (questionId, value) =>
         set((state) =>
           state.attempt
@@ -62,6 +78,10 @@ export const useTakeAssessmentStore = create<TakeAssessmentState>()(
       goTo: (index) =>
         set((state) =>
           state.attempt ? { attempt: { ...state.attempt, current: index } } : {},
+        ),
+      markSubmitted: () =>
+        set((state) =>
+          state.attempt ? { attempt: { ...state.attempt, submitted: true } } : {},
         ),
       finish: (outcome) => set({ attempt: null, outcome }),
       clear: () => set({ attempt: null, outcome: null }),

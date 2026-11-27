@@ -1,6 +1,10 @@
 import toast from "react-hot-toast";
 
 import useCreateSpoilStore from "@spt/store/createSpoilStore";
+import {
+  endUploadSession,
+  startUploadSession,
+} from "@spt/store/uploadProgressStore";
 import type { OutlineData } from "@spt/types";
 import api from "@spt/utils/apiClient";
 import {
@@ -68,6 +72,77 @@ const getLessonUpdatePayload = (lesson: OutlineData["modules"][number]["lessons"
   file: lesson.file instanceof File ? lesson.file : null,
   description: lesson.description ?? "",
 });
+
+// The cover arrives in the same shapes the create/update handlers accept.
+const getCoverFile = (cover: unknown): File | null => {
+  if (cover instanceof File) return cover;
+  if (Array.isArray(cover) && cover[0] instanceof File) return cover[0];
+  if (cover && typeof cover === "object" && (cover as any).file instanceof File) {
+    return (cover as any).file;
+  }
+
+  return null;
+};
+
+/**
+ * The files that saving the current draft will send, in the order they go: the
+ * cover, a simple spoil's lesson file, then each module's lesson files. It
+ * follows the same rules the handlers use to attach a file, so every file
+ * listed is one that really goes up. A cover kept as a data URL only becomes a
+ * file at send time and joins the upload list then.
+ */
+export const collectDraftUploadFiles = ({
+  isEditMode,
+  selectedType,
+}: {
+  isEditMode: boolean;
+  selectedType: string;
+}): File[] => {
+  const { basics, outline } = useCreateSpoilStore.getState();
+  const files: File[] = [];
+
+  const cover = getCoverFile(basics?.coverImage ?? (basics as any)?.image ?? null);
+  if (cover) files.push(cover);
+
+  const lessonFile = (basics as any)?.lessonFile;
+  if (selectedType === "simple" && lessonFile instanceof File) {
+    files.push(lessonFile);
+  }
+
+  // Creating sends every outlined module; an edit syncs the outline only for
+  // non-simple spoils.
+  const sendsOutline = !isEditMode || selectedType !== "simple";
+
+  if (sendsOutline) {
+    (outline?.modules ?? []).forEach((module) => {
+      (module.lessons ?? []).forEach((lesson) => {
+        if (lesson.type !== "text" && lesson.file instanceof File) {
+          files.push(lesson.file);
+        }
+      });
+    });
+  }
+
+  return files;
+};
+
+/**
+ * Runs a save of the draft inside an upload session, so the review screen can
+ * show how far its files have got. The file list is taken before `run` starts,
+ * so the percentage is out of the full total from the first byte.
+ */
+export const runWithDraftUploadProgress = async <T>(
+  draft: { isEditMode: boolean; selectedType: string },
+  run: () => Promise<T>,
+) => {
+  const sessionId = startUploadSession(collectDraftUploadFiles(draft));
+
+  try {
+    return await run();
+  } finally {
+    endUploadSession(sessionId);
+  }
+};
 
 export const getCreatedSpoilId = (response: any) =>
   response?.data?.id ?? response?.data?.spoil_id ?? response?.data?.data?.id ?? null;

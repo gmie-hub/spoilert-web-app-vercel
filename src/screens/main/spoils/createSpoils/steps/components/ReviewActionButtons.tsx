@@ -9,6 +9,8 @@ interface ReviewActionButtonsProps {
   isSavingDraft?: boolean;
   isPublishing?: boolean;
   isScheduling?: boolean;
+  /** 0–100 while the busy action's files are uploading, otherwise null. */
+  uploadPercent?: number | null;
 }
 
 const ReviewActionButtons: FC<ReviewActionButtonsProps> = ({
@@ -18,26 +20,39 @@ const ReviewActionButtons: FC<ReviewActionButtonsProps> = ({
   isSavingDraft = false,
   isPublishing = false,
   isScheduling = false,
+  uploadPercent = null,
 }) => {
+  const busyLabel =
+    uploadPercent === null ? "Loading..." : `Uploading ${uploadPercent}%`;
+
   return (
     <div className="flex flex-col gap-4 pt-4">
-      <Button onClick={onPublish} disabled={isPublishing}>
-        {isPublishing ? "Loading..." : "Publish Spoylz"}
+      <Button onClick={onPublish} disabled={isPublishing} aria-busy={isPublishing}>
+        <span className="tabular-nums">
+          {isPublishing ? busyLabel : "Publish Spoylz"}
+        </span>
       </Button>
 
-      <Button variant="outline" onClick={onSchedulePremiere} disabled={isScheduling}>
-        {isScheduling ? "Loading..." : "Schedule Premiere"}
+      <Button
+        variant="outline"
+        onClick={onSchedulePremiere}
+        disabled={isScheduling}
+        aria-busy={isScheduling}
+      >
+        <span className="tabular-nums">
+          {isScheduling ? busyLabel : "Schedule Premiere"}
+        </span>
       </Button>
 
       <button
         onClick={onSaveToDraft}
         disabled={isSavingDraft}
         aria-busy={isSavingDraft}
-        className={`w-full py-2 font-semibold text-blue underline underline-offset-4 ${
+        className={`w-full py-2 font-semibold text-blue underline underline-offset-4 tabular-nums ${
           isSavingDraft ? "opacity-60 pointer-events-none" : ""
         }`}
       >
-        {isSavingDraft ? "Loading..." : "Save To Draft"}
+        {isSavingDraft ? busyLabel : "Save To Draft"}
       </button>
     </div>
   );

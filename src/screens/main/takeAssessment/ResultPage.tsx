@@ -10,6 +10,7 @@ import Button from "@spt/components/button";
 import { assessmentIntroPath } from "@spt/screens/main/home/assessments/paths";
 import {
   formatDuration,
+  formatPercent,
   formatResultDate,
   formatTakenTime,
 } from "@spt/screens/main/profile/assessment-created/format";
@@ -54,15 +55,16 @@ const ResultPage = ({ assessmentId }: { assessmentId: string }) => {
     );
   }
 
-  const percent = percentOf(outcome.score, outcome.outOf);
+  // The API's own figure, exactly as it gives it ("6.67"); worked out from the
+  // score only for a result kept from before it was read.
+  const percent = outcome.percent ?? percentOf(outcome.score, outcome.outOf);
+  const percentText = percent === null ? null : `${formatPercent(percent)}%`;
   // A pass mark may not be set, in which case there is only the percentage.
   const verdict =
     outcome.passed === null
-      ? percent === null
-        ? ""
-        : `${percent}%`
+      ? (percentText ?? "")
       : `${outcome.passed ? "Passed" : "Failed"}${
-          percent === null ? "" : ` (${percent}%)`
+          percentText ? ` (${percentText})` : ""
         }`;
 
   const handleBackToHome = () => {
@@ -112,9 +114,11 @@ const ResultPage = ({ assessmentId }: { assessmentId: string }) => {
           </div>
 
           <dl className="mt-3 flex flex-col gap-2">
+            {/* When it was started; a result kept from before that was read
+                only has the hand-in time. */}
             <DetailRow
               label="Date Taken"
-              value={formatResultDate(outcome.submittedAt)}
+              value={formatResultDate(outcome.startedAt ?? outcome.submittedAt)}
             />
             <DetailRow
               label="Time Completed"

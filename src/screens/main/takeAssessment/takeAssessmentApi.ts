@@ -1,3 +1,14 @@
+import { isAxiosError } from "axios";
+
+import api from "@spt/utils/apiClient";
+
+import {
+  type ApiAssessmentDetail,
+  toAssessmentOverview,
+} from "./toAssessmentOverview";
+import { toOutcome } from "./toOutcome";
+import { toStartedAttempt } from "./toStartedAttempt";
+
 import type {
   AssessmentOutcome,
   AssessmentOverview,
@@ -6,54 +17,224 @@ import type {
 
 // The one place a learner's attempt is read from and sent to.
 //
-// The app has no assessment endpoint yet, so there is nothing to read: the
-// overview resolves with `null` (the page says the assessment isn't available)
-// and starting or submitting fails with a message the page shows. When the
-// endpoint exists, call it from each of these and return the shapes of
-// `types.ts`. Throw an `Error` with a readable message if a request fails (an
-// assessment that has expired, a private one the learner wasn't invited to, one
-// they have already taken); the page shows it.
+// The overview comes from `GET /assessments/{id}`, the attempt from
+// `POST /assessments/attempts/{id}/start`; each answer is saved as it is given,
+// and once they all are the attempt is handed in and its result read. Each throws an `Error` with a
+// readable message if the request fails (an assessment that has expired, a
+// private one the learner wasn't invited to, one they have already taken); the
+// page shows it.
 //
 // The attempt belongs to the server: it should start the clock on `start`, hand
-// back `endsAt`, and refuse answers that arrive after it.
+// back when it ends, and refuse answers that arrive after it.
 
-/** One assessment's details; `null` when it doesn't exist or isn't open to them. */
-export const fetchAssessmentOverview = async (
-  id: string,
-): Promise<AssessmentOverview | null> => {
-  void id;
+const LOAD_FAILED = "We couldn't load this assessment. Please try again later.";
+const START_FAILED = "We couldn't start the assessment. Please try again.";
 
-  return null;
+// What the API says is shown when it's meant for the learner (a 4xx such as
+// "already taken"); a server fault or a dropped connection isn't.
+const apiMessageOf = (error: unknown) => {
+  if (!isAxiosError(error)) return null;
+
+  const status = error.response?.status ?? 0;
+  const body = error.response?.data as { error?: unknown; message?: unknown };
+  const message = [body?.error, body?.message].find(
+    (value): value is string => typeof value === "string" && value.trim() !== "",
+  );
+
+  return status >= 400 && status < 500 && status !== 405 ? (message ?? null) : null;
 };
 
+const isLoginRequired = (error: unknown) =>
+  isAxiosError(error) && error.response?.status === 401;
+
+const readableLoadError = (error: unknown) =>
+  isLoginRequired(error)
+    ? "Please log in to view this assessment."
+    : (apiMessageOf(error) ?? LOAD_FAILED);
+
 /**
- * Starts the signed-in learner's attempt and returns the questions and the end
- * time. `info` is what they filled in under "Before You Begin", by the label the
- * tutor gave each detail.
+ * One assessment's details; `null` when it doesn't exist or isn't open to them.
+ *
+ * `accessToken` is the one a shared link carries (`?token=`). It lets someone
+ * in without logging in, so it goes with the request (under the link's own
+ * name, `token`; rename it here if the API reads another) and no login prompt
+ * is opened on them.
+ */
+export const fetchAssessmentOverview = async (
+  id: string,
+  accessToken: string | null = null,
+): Promise<AssessmentOverview | null> => {
+  if (!id.trim()) return null;
+
+  try {
+    const { data } = await api.get<{
+      status?: boolean;
+      data?: ApiAssessmentDetail | null;
+    }>(`/assessments/${encodeURIComponent(id)}`, {
+      params: accessToken ? { token: accessToken } : undefined,
+      skipLoginPrompt: Boolean(accessToken),
+    });
+
+    const assessment = data?.status === false ? null : data?.data;
+    return assessment ? toAssessmentOverview(assessment) : null;
+  } catch (error) {
+    if (isAxiosError(error) && error.response?.status === 404) return null;
+
+    throw new Error(readableLoadError(error));
+  }
+};
+
+interface StartOptions {
+  /** What they filled in under "Before You Begin", by the label the tutor gave each detail. */
+  info: Record<string, string>;
+  /** The link's token, or the assessment's own when the link had none. */
+  accessToken: string | null;
+  /** The assessment's, for when the response doesn't say when the attempt ends. */
+  timeLimitMinutes: number;
+}
+
+/**
+ * Starts the learner's attempt (`POST /assessments/attempts/{id}/start`) and
+ * returns the questions and the end time.
  */
 export const startAssessment = async (
   id: string,
-  info: Record<string, string>,
+  { info, accessToken, timeLimitMinutes }: StartOptions,
 ): Promise<StartedAttempt> => {
-  void id;
-  void info;
+  const body: Record<string, unknown> = {};
 
-  throw new Error("Taking an assessment isn't available yet.");
+  if (accessToken) body.token = accessToken;
+  // The "Before You Begin" answers, under the assessment's own name for the
+  // fields; rename it here if the API reads another.
+  if (Object.keys(info).length > 0) body.additional_details = info;
+
+  try {
+    const { data } = await api.post<{
+      status?: boolean;
+      error?: string;
+      message?: string;
+      data?: unknown;
+    }>(`/assessments/attempts/${encodeURIComponent(id)}/start`, body);
+
+    // The API can report a failure in a 200 body as well.
+    if (data?.status === false) {
+      throw new Error(data.error || data.message || START_FAILED);
+    }
+
+    const started = toStartedAttempt(data?.data, timeLimitMinutes);
+    // Every answer is saved against the attempt, so there's nothing to run
+    // without one.
+    if (!started.attemptId) throw new Error(START_FAILED);
+
+    return started;
+  } catch (error) {
+    if (!isAxiosError(error) && error instanceof Error) throw error;
+    if (isLoginRequired(error)) {
+      throw new Error("Please log in to start this assessment.");
+    }
+
+    throw new Error(apiMessageOf(error) ?? START_FAILED);
+  }
 };
 
-/**
- * Hands in the attempt and returns the result. `answers` maps a question's id to
- * the id of the option picked, or to the text typed for a fill-in-the-blank.
- * Questions left unanswered are left out.
- */
-export const submitAssessment = async (
-  id: string,
-  attemptId: string,
-  answers: Record<string, string>,
-): Promise<AssessmentOutcome> => {
-  void id;
-  void attemptId;
-  void answers;
+const SAVE_FAILED = "We couldn't save your answer. Check your connection.";
 
-  throw new Error("Submitting an assessment isn't available yet.");
+/**
+ * Saves one answer to the attempt (`POST /assessments/attempts/answers/{attemptId}/save`).
+ * `answer` is the option's text for a multiple choice, or what was typed.
+ */
+export const saveAnswer = async (
+  attemptId: string,
+  questionId: string,
+  answer: string,
+) => {
+  try {
+    const { data } = await api.post<{
+      status?: boolean;
+      error?: string;
+      message?: string;
+    }>(`/assessments/attempts/answers/${encodeURIComponent(attemptId)}/save`, {
+      // The API's ids are numbers.
+      question_id: /^\d+$/.test(questionId) ? Number(questionId) : questionId,
+      answer,
+    });
+
+    if (data?.status === false) {
+      throw new Error(data.error || data.message || SAVE_FAILED);
+    }
+  } catch (error) {
+    if (!isAxiosError(error) && error instanceof Error) throw error;
+
+    throw new Error(apiMessageOf(error) ?? SAVE_FAILED);
+  }
+};
+
+const SUBMIT_FAILED = "We couldn't submit your assessment. Please try again.";
+
+/**
+ * Hands in the attempt (`POST /assessments/attempts/submit/{attemptId}`), once
+ * every answer has been saved.
+ */
+export const submitAttempt = async (attemptId: string) => {
+  try {
+    const { data } = await api.post<{
+      status?: boolean;
+      error?: string;
+      message?: string;
+    }>(`/assessments/attempts/submit/${encodeURIComponent(attemptId)}`);
+
+    if (data?.status === false) {
+      throw new Error(data.error || data.message || SUBMIT_FAILED);
+    }
+  } catch (error) {
+    if (!isAxiosError(error) && error instanceof Error) throw error;
+    if (isLoginRequired(error)) {
+      throw new Error("Please log in to submit this assessment.");
+    }
+
+    throw new Error(apiMessageOf(error) ?? SUBMIT_FAILED);
+  }
+};
+
+const RESULT_FAILED = "We couldn't get your result. Please try again.";
+
+/**
+ * The attempt's result (`GET /assessments/attempts/results?assessment_attempt_id=…`),
+ * read once it has been handed in.
+ */
+export const fetchAttemptResult = async ({
+  attemptId,
+  questionCount,
+  startedAt,
+}: {
+  attemptId: string;
+  questionCount: number;
+  startedAt: string | null;
+}): Promise<AssessmentOutcome> => {
+  try {
+    const { data } = await api.get<{
+      status?: boolean;
+      error?: string;
+      message?: string;
+      data?: unknown;
+    }>("/assessments/attempts/results", {
+      params: { assessment_attempt_id: attemptId },
+    });
+
+    if (data?.status === false) {
+      throw new Error(data.error || data.message || RESULT_FAILED);
+    }
+
+    const outcome = toOutcome(data?.data, { attemptId, questionCount, startedAt });
+    if (!outcome) throw new Error(RESULT_FAILED);
+
+    return outcome;
+  } catch (error) {
+    if (!isAxiosError(error) && error instanceof Error) throw error;
+    if (isLoginRequired(error)) {
+      throw new Error("Please log in to see your result.");
+    }
+
+    throw new Error(apiMessageOf(error) ?? RESULT_FAILED);
+  }
 };

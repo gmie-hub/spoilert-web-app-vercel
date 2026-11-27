@@ -1,4 +1,4 @@
-import { formatTakenAt } from "../../format";
+import { formatPercent, formatTakenAt } from "../../format";
 
 import { percentageOf } from "./resultsFilters";
 
@@ -41,7 +41,7 @@ export const buildResultsCsv = (
     result.email,
     ...(showJobRole ? [result.jobRole ?? ""] : []),
     `${result.score}/${result.outOf}`,
-    `${Math.round(percentageOf(result))}%`,
+    `${formatPercent(percentageOf(result))}%`,
     formatTakenAt(result.takenAt),
     STATUS_LABEL[result.status],
   ]);

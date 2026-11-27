@@ -20,6 +20,10 @@ export interface AssessmentOverview {
   multipleChoiceCount: number;
   fillInTheBlankCount: number;
   timeLimitMinutes: number;
+  /** ISO. When it was published (or made, before then); the date chip. */
+  publishedAt: string | null;
+  /** ISO. When a scheduled assessment opens; nothing can be started before. */
+  premiereAt: string | null;
   /** ISO. When it stops taking answers. */
   expiresAt: string | null;
   creator: PublicAssessment["creator"];
@@ -28,6 +32,21 @@ export interface AssessmentOverview {
    * it ("Matric Number", "Employee ID"…). Empty when nothing is asked.
    */
   requestedInfo: string[];
+  /** The assessment's own access token; starting it sends this when the link had none. */
+  accessToken: string | null;
+  /** How many times one learner may take it; null when it sets no limit. */
+  attemptsAllowed: number | null;
+  /** The attempts the API lists with it, to count the signed-in learner's own. */
+  attempts: LearnerAttempt[];
+}
+
+/** One go at the assessment, as far as counting what's left needs. */
+export interface LearnerAttempt {
+  userId: string | null;
+  /** ISO. Null until it's handed in. */
+  completedAt: string | null;
+  /** ISO. When its time runs out. */
+  expiresAt: string | null;
 }
 
 /** A question as the learner sees it. The right answers never leave the server. */
@@ -43,8 +62,8 @@ export type TakeQuestion =
 /** What starting an assessment hands back. */
 export interface StartedAttempt {
   attemptId: string;
-  /** ISO. When the clock stops, as the server counts it. */
-  endsAt: string;
+  /** ISO. When the clock stops, as the server counts it; null when there's no limit. */
+  endsAt: string | null;
   /** In the order they are asked. */
   questions: TakeQuestion[];
 }
@@ -53,9 +72,13 @@ export interface StartedAttempt {
 export interface AssessmentOutcome {
   score: number;
   outOf: number;
+  /** The API's own percentage; null to work it out from the score. */
+  percent: number | null;
   /** Null when the assessment has no pass mark. */
   passed: boolean | null;
-  /** ISO. */
+  /** ISO. When the attempt was started: the "Date Taken". */
+  startedAt: string | null;
+  /** ISO. When it was handed in: the "Time Completed". */
   submittedAt: string;
   durationSeconds: number;
 }

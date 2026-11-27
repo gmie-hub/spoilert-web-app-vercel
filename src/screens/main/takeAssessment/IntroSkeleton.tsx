@@ -24,9 +24,10 @@ const IntroSkeleton = () => (
         <Bone className="h-8 w-24" tone="soft" rounded="rounded-full" />
         <Bone className="h-8 w-28" tone="soft" rounded="rounded-full" />
         <Bone className="h-8 w-32" tone="soft" rounded="rounded-full" />
+        <Bone className="h-8 w-36" tone="soft" rounded="rounded-full" />
       </div>
 
-      <div className="mt-3 flex items-center gap-1.5">
+      <div className="mt-2 flex items-center gap-1.5">
         <Bone className="h-6 w-6 shrink-0" rounded="rounded-full" />
         <Bone className="h-3 w-28" tone="soft" />
       </div>

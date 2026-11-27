@@ -6,9 +6,11 @@ import {
   ClockIcon,
   type IconComponent,
   InfoIcon,
+  RetryIcon,
 } from "@spt/screens/main/assessmentPortal/icons";
 import { getOverviewFields } from "@spt/screens/main/assessmentPortal/overviewFields";
 import Creator from "@spt/screens/main/home/assessments/Creator";
+import { formatExpiry } from "@spt/screens/main/home/assessments/format";
 
 import AssessmentHeading from "./AssessmentHeading";
 import { formatNumericDate } from "./format";
@@ -45,6 +47,8 @@ const detailLine = ({ type, details, organization }: AssessmentOverview) => {
 
 interface IntroCardProps {
   overview: AssessmentOverview;
+  /** Shown above the details, e.g. when a scheduled assessment opens. */
+  notice?: ReactNode;
   /** The buttons under the card; they depend on whether the learner is signed in. */
   actions: ReactNode;
 }
@@ -52,7 +56,7 @@ interface IntroCardProps {
 // The assessment's own page: what it covers, how long it is, and the tutor's
 // instructions, with the way to start it underneath. One column that stops at
 // the design's width and lets the chips wrap on a phone.
-const IntroCard = ({ overview, actions }: IntroCardProps) => {
+const IntroCard = ({ overview, notice, actions }: IntroCardProps) => {
   const line = detailLine(overview);
   const description = overview.description.trim();
   const instruction = overview.instruction.trim();
@@ -63,6 +67,8 @@ const IntroCard = ({ overview, actions }: IntroCardProps) => {
         title={overview.title}
         organization={overview.organization}
       />
+
+      {notice && <div className="mt-6">{notice}</div>}
 
       <section className="mt-5">
         <h2 className="text-base font-semibold text-black">
@@ -82,8 +88,10 @@ const IntroCard = ({ overview, actions }: IntroCardProps) => {
           <Chip icon={ClockIcon}>
             {plural(overview.timeLimitMinutes, "Min", "Mins")}
           </Chip>
-          {overview.expiresAt && (
-            <Chip icon={CalendarIcon}>{formatNumericDate(overview.expiresAt)}</Chip>
+          {overview.publishedAt && (
+            <Chip icon={CalendarIcon}>
+              {formatNumericDate(overview.publishedAt)}
+            </Chip>
           )}
           {overview.multipleChoiceCount > 0 && (
             <Chip icon={ClipboardIcon}>
@@ -95,10 +103,21 @@ const IntroCard = ({ overview, actions }: IntroCardProps) => {
               {overview.fillInTheBlankCount} Fill in the blank
             </Chip>
           )}
+          {overview.attemptsAllowed !== null && (
+            <Chip icon={RetryIcon}>
+              {plural(overview.attemptsAllowed, "Attempt", "Attempts")} allowed
+            </Chip>
+          )}
         </ul>
 
+        {overview.expiresAt && (
+          <p className="mt-2 text-sm leading-5 text-red">
+            {formatExpiry(overview.expiresAt)}
+          </p>
+        )}
+
         {overview.creator && (
-          <div className="mt-3 flex min-w-0 items-center gap-1.5">
+          <div className="mt-2 flex min-w-0 items-center gap-1.5">
             <Creator creator={overview.creator} />
           </div>
         )}

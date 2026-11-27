@@ -22,8 +22,9 @@ import PageFrame from "./PageFrame";
 import QuestionBody from "./QuestionBody";
 import QuestionsSkeleton from "./QuestionsSkeleton";
 import SubmitModal from "./SubmitModal";
-import { submitAssessment } from "./takeAssessmentApi";
+import { fetchAttemptResult, submitAttempt } from "./takeAssessmentApi";
 import TimeCard from "./TimeCard";
+import { useAnswerSaver } from "./useAnswerSaver";
 import { useIsClient } from "./useIsClient";
 import { useRemainingSeconds } from "./useRemainingSeconds";
 
@@ -49,6 +50,9 @@ const QuestionsPage = ({ assessmentId }: { assessmentId: string }) => {
   const attempt = stored?.assessmentId === assessmentId ? stored : null;
 
   const remaining = useRemainingSeconds(attempt?.endsAt ?? null);
+  const { queue, flushTyping, saveAll } = useAnswerSaver(
+    attempt?.attemptId ?? null,
+  );
 
   const [confirming, setConfirming] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -73,11 +77,26 @@ const QuestionsPage = ({ assessmentId }: { assessmentId: string }) => {
     setIsSubmitting(true);
 
     try {
-      const outcome = await submitAssessment(
-        attempt.assessmentId,
-        attempt.attemptId,
-        attempt.answers,
-      );
+      // Already handed in on an earlier try whose result didn't load: only the
+      // result is left to read.
+      if (!attempt.submitted) {
+        // An answer that never reached the server would be marked as unanswered.
+        if (!(await saveAll(attempt.questions, attempt.answers))) {
+          throw new Error(
+            "Some answers couldn't be saved. Check your connection and try again.",
+          );
+        }
+
+        await submitAttempt(attempt.attemptId);
+        useTakeAssessmentStore.getState().markSubmitted();
+      }
+
+      const outcome = await fetchAttemptResult({
+        attemptId: attempt.attemptId,
+        questionCount: attempt.questions.length,
+        // Missing on an attempt begun before the page kept it.
+        startedAt: attempt.startedAt ?? null,
+      });
 
       finishedRef.current = true;
       useTakeAssessmentStore.getState().finish({
@@ -94,15 +113,22 @@ const QuestionsPage = ({ assessmentId }: { assessmentId: string }) => {
       // or the clock ran out.
       setConfirming(true);
     }
-  }, [attempt, router]);
+  }, [attempt, router, saveAll]);
 
+  // The clock has run out: nothing more can be answered.
+  const isTimeUp = remaining === 0;
+
+  // At the deadline every answer is saved and the attempt handed in by itself,
+  // under a "Time's Up" dialog that can't be closed. If handing in fails the
+  // dialog stays, offering only to try again. A page opened after the deadline
+  // does the same straight away.
   useEffect(() => {
-    if (remaining !== 0 || !attempt || timeUpHandledRef.current) return;
+    if (!isTimeUp || !attempt || timeUpHandledRef.current) return;
 
     timeUpHandledRef.current = true;
-    toast("Time is up. Submitting your assessment.");
+    setConfirming(true);
     void submit();
-  }, [remaining, attempt, submit]);
+  }, [isTimeUp, attempt, submit]);
 
   if (!isClient || !attempt) {
     return (
@@ -131,6 +157,7 @@ const QuestionsPage = ({ assessmentId }: { assessmentId: string }) => {
   const answeredCount = answered.filter(Boolean).length;
 
   const changeQuestion = (index: number) => {
+    flushTyping();
     goTo(index);
 
     if (window.matchMedia(STACKED_LAYOUT_QUERY).matches) {
@@ -157,13 +184,20 @@ const QuestionsPage = ({ assessmentId }: { assessmentId: string }) => {
             key={question.id}
             question={question}
             answer={attempt.answers[question.id] ?? ""}
-            onAnswer={(value) => setAnswer(question.id, value)}
+            onAnswer={(value) => {
+              // The dialog covers the page by then; this stops a keyboard
+              // that reaches a field behind it.
+              if (isTimeUp) return;
+
+              setAnswer(question.id, value);
+              queue(question, value);
+            }}
           />
 
           {/* Side by side from `sm`; stacked on a phone with the main action on
               top, where two half-width buttons would be too tight for "Submit
               Assessment". */}
-          <div className="mt-6 flex flex-col-reverse gap-3 sm:mt-8 sm:flex-row sm:gap-4">
+          <div className="mt-8 flex flex-col-reverse gap-3 sm:mt-10 sm:flex-row sm:gap-6">
             {attempt.current > 0 && (
               <Button
                 variant="outline"
@@ -206,6 +240,7 @@ const QuestionsPage = ({ assessmentId }: { assessmentId: string }) => {
           answered={answeredCount}
           total={total}
           isSubmitting={isSubmitting}
+          timeUp={isTimeUp}
           onSubmit={() => void submit()}
           onClose={() => setConfirming(false)}
         />
