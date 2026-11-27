@@ -1,7 +1,10 @@
 import { notFound } from "next/navigation";
 
 import AssessmentIntroPage from "@spt/screens/main/takeAssessment/AssessmentIntroPage";
-import { readParam } from "@spt/screens/main/takeAssessment/linkParams";
+import {
+  readParam,
+  readTokenParam,
+} from "@spt/screens/main/takeAssessment/linkParams";
 
 interface SharedAssessmentPageProps {
   searchParams: Promise<{
@@ -26,7 +29,7 @@ export default async function SharedAssessmentPage({
     <AssessmentIntroPage
       assessmentId={assessmentId}
       invitedEmail={readParam(email)}
-      accessToken={readParam(token)}
+      accessToken={readTokenParam(token)}
     />
   );
 }

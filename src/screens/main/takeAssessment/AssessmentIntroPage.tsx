@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -87,6 +87,15 @@ const AssessmentIntroPage = ({
     (state) => isClient && state.attempt?.assessmentId === assessmentId,
   );
 
+  // The link opened again while that attempt is under way: the rest of it goes
+  // with the token this link brought (a newer one from the app, or one the
+  // attempt never had).
+  useEffect(() => {
+    if (resuming && accessToken) {
+      useTakeAssessmentStore.getState().setLinkToken(accessToken);
+    }
+  }, [resuming, accessToken]);
+
   // Only the signed-in learner's own attempts are counted; someone with just
   // the link's token can't be told apart from anyone else.
   const allowance = overview
@@ -108,15 +117,16 @@ const AssessmentIntroPage = ({
     try {
       const started = await startAssessment(overview.id, {
         info,
-        // From a home card there's no token in the link; the assessment's own
-        // is sent instead.
-        accessToken: accessToken ?? overview.accessToken,
+        linkToken: accessToken,
+        assessmentToken: overview.accessToken,
         timeLimitMinutes: overview.timeLimitMinutes,
       });
 
       useTakeAssessmentStore.getState().begin({
         assessmentId: overview.id,
         attemptId: started.attemptId,
+        // The questions page's requests send it too.
+        linkToken: accessToken,
         title: overview.title,
         organization: overview.organization,
         endsAt: started.endsAt,
