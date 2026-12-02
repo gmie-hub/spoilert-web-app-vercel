@@ -3,15 +3,12 @@
 import { useRouter } from "next/navigation";
 
 import Button from "@spt/components/button";
-import { useCreateAssessmentStore } from "@spt/store/createAssessmentStore";
 
 import BackLink from "./BackLink";
-import {
-  CREATE_ASSESSMENT_PATH,
-  PORTAL_FEATURES,
-  type PortalFeature,
-} from "./content";
+import { PORTAL_FEATURES, type PortalFeature } from "./content";
 import { ClipboardIcon } from "./icons";
+import UnfinishedAssessmentBanner from "./UnfinishedAssessmentBanner";
+import { useStartNewAssessment } from "./useStartNewAssessment";
 
 const FeatureCard = ({ title, description, icon: Icon }: PortalFeature) => (
   <article className="flex gap-3.5 rounded-xl border border-gray-lightest bg-white p-6 shadow-[0_4px_16px_rgba(0,0,0,0.07)]">
@@ -28,6 +25,7 @@ const FeatureCard = ({ title, description, icon: Icon }: PortalFeature) => (
 
 const AssessmentPortal = () => {
   const router = useRouter();
+  const { start: startNewAssessment, confirmModal } = useStartNewAssessment();
 
   const gridFeatures = PORTAL_FEATURES.filter((feature) => !feature.wide);
   const wideFeatures = PORTAL_FEATURES.filter((feature) => feature.wide);
@@ -79,16 +77,15 @@ const AssessmentPortal = () => {
         </div>
       )}
 
-      <Button
-        className="mt-10 w-full"
-        onClick={() => {
-          // A new assessment starts from an empty draft.
-          useCreateAssessmentStore.getState().reset();
-          router.push(CREATE_ASSESSMENT_PATH);
-        }}
-      >
+      <UnfinishedAssessmentBanner className="mt-10" />
+
+      {/* A new assessment starts from an empty draft (asking first while one
+          is unfinished). */}
+      <Button className="mt-10 w-full" onClick={startNewAssessment}>
         Create an Assessment
       </Button>
+
+      {confirmModal}
     </div>
   );
 };

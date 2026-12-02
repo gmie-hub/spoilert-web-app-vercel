@@ -1,4 +1,8 @@
-import type { AssessmentType } from "./content";
+import {
+  type AssessmentType,
+  type KnownAssessmentType,
+  isKnownAssessmentType,
+} from "./content";
 
 /** A type-specific question on the Overview step, stored under `key`. */
 export interface OverviewField {
@@ -59,7 +63,7 @@ const ACADEMIC_FIELDS: OverviewField[] = [
 ];
 
 // Shown between the title and the description.
-const OVERVIEW_FIELDS: Record<AssessmentType, OverviewField[]> = {
+const OVERVIEW_FIELDS: Record<KnownAssessmentType, OverviewField[]> = {
   "job-recruitment": [
     COMPANY,
     {
@@ -147,20 +151,40 @@ const OVERVIEW_FIELDS: Record<AssessmentType, OverviewField[]> = {
   ],
 };
 
+// A type the API adds that the app has no questions for yet is asked what
+// "Other" asks: its purpose, and who it is for.
 export const getOverviewFields = (type: AssessmentType): OverviewField[] =>
-  OVERVIEW_FIELDS[type];
+  isKnownAssessmentType(type) ? OVERVIEW_FIELDS[type] : OVERVIEW_FIELDS.other;
+
+/**
+ * The type whose questions a set of answers (by field key) belongs to: the
+ * first that asks every one of them. Null when none does. For an assessment
+ * whose type isn't named, such as the details the learner's page reads.
+ */
+export const typeAskingFor = (keys: string[]): KnownAssessmentType | null => {
+  if (keys.length === 0) return null;
+
+  const types = Object.keys(OVERVIEW_FIELDS) as KnownAssessmentType[];
+
+  return (
+    types.find((type) => {
+      const asked = new Set(OVERVIEW_FIELDS[type].map((field) => field.key));
+      return keys.every((key) => asked.has(key));
+    }) ?? null
+  );
+};
 
 // Fields the review screen shows side by side, by key and in the order they
 // appear there. Any field not listed has a row to itself.
-const REVIEW_PAIRS: Partial<Record<AssessmentType, string[][]>> = {
+const REVIEW_PAIRS: Partial<Record<KnownAssessmentType, string[][]>> = {
   examination: [["semester", "level"]],
   "continuous-assessment": [["semester", "level"]],
 };
 
 /** The type's fields grouped into the rows the review screen shows. */
 export const getReviewRows = (type: AssessmentType): OverviewField[][] => {
-  const fields = OVERVIEW_FIELDS[type];
-  const pairs = REVIEW_PAIRS[type] ?? [];
+  const fields = getOverviewFields(type);
+  const pairs = (isKnownAssessmentType(type) && REVIEW_PAIRS[type]) || [];
   const placed = new Set<string>();
   const rows: OverviewField[][] = [];
 
@@ -194,7 +218,7 @@ const DEFAULT_ADDITIONAL_INFO: AdditionalInfoCopy = {
   defaults: ["Candidate ID"],
 };
 
-const ADDITIONAL_INFO: Partial<Record<AssessmentType, AdditionalInfoCopy>> = {
+const ADDITIONAL_INFO: Partial<Record<KnownAssessmentType, AdditionalInfoCopy>> = {
   "job-recruitment": {
     examples: "candidate ID, Phone Number etc",
     defaults: ["Candidate ID", "Job Role"],
@@ -222,7 +246,8 @@ const ADDITIONAL_INFO: Partial<Record<AssessmentType, AdditionalInfoCopy>> = {
 };
 
 const additionalInfoFor = (type: AssessmentType | null): AdditionalInfoCopy =>
-  (type && ADDITIONAL_INFO[type]) || DEFAULT_ADDITIONAL_INFO;
+  (isKnownAssessmentType(type) && ADDITIONAL_INFO[type]) ||
+  DEFAULT_ADDITIONAL_INFO;
 
 export const additionalInfoExamples = (type: AssessmentType | null) =>
   additionalInfoFor(type).examples;

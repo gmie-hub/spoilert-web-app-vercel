@@ -19,12 +19,14 @@ export interface AssessmentOverview {
   questionCount: number;
   multipleChoiceCount: number;
   fillInTheBlankCount: number;
+  /** The API has true/false questions too, though the create flow makes none. */
+  trueFalseCount: number;
   timeLimitMinutes: number;
   /** ISO. When it was published (or made, before then); the date chip. */
   publishedAt: string | null;
   /** ISO. When a scheduled assessment opens; nothing can be started before. */
   premiereAt: string | null;
-  /** ISO. When it stops taking answers. */
+  /** ISO. When it stops taking answers; one past it is still shown, as expired. */
   expiresAt: string | null;
   creator: PublicAssessment["creator"];
   /**
@@ -32,7 +34,7 @@ export interface AssessmentOverview {
    * it ("Matric Number", "Employee ID"…). Empty when nothing is asked.
    */
   requestedInfo: string[];
-  /** The assessment's own access token; starting it sends this as `token`. */
+  /** The assessment's own access token; starting it sends this as `token` when the link brought none. */
   accessToken: string | null;
   /** How many times one learner may take it; null when it sets no limit. */
   attemptsAllowed: number | null;

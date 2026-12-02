@@ -34,14 +34,24 @@ const plural = (count: number, one: string, many: string) =>
   `${count} ${count === 1 ? one : many}`;
 
 // What the tutor was asked for this type of assessment (faculty, level,
-// semester…), in the order they were asked, as one line. The organisation is
-// left out because it already sits under the title.
+// semester…), in the order they were asked, as one line. Any other answers
+// follow, so none goes missing when the type isn't the one they were given
+// for. The organisation is left out because it already sits under the title,
+// and a value is shown once.
 const detailLine = ({ type, details, organization }: AssessmentOverview) => {
-  const organisationName = (organization ?? "").trim().toLowerCase();
+  const typeKeys = getOverviewFields(type).map((field) => field.key);
+  const otherKeys = Object.keys(details).filter((key) => !typeKeys.includes(key));
+  const shown = new Set([(organization ?? "").trim().toLowerCase()]);
 
-  return getOverviewFields(type)
-    .map((field) => (details[field.key] ?? "").trim())
-    .filter((value) => value !== "" && value.toLowerCase() !== organisationName)
+  return [...typeKeys, ...otherKeys]
+    .map((key) => (details[key] ?? "").trim())
+    .filter((value) => {
+      const seen = value.toLowerCase();
+      if (value === "" || shown.has(seen)) return false;
+
+      shown.add(seen);
+      return true;
+    })
     .join(" • ");
 };
 
@@ -49,6 +59,11 @@ interface IntroCardProps {
   overview: AssessmentOverview;
   /** Shown above the details, e.g. when a scheduled assessment opens. */
   notice?: ReactNode;
+  /**
+   * Past its expiry. The notice says when, so the expiry line under the
+   * chips isn't repeated.
+   */
+  expired?: boolean;
   /** The buttons under the card; they depend on whether the learner is signed in. */
   actions: ReactNode;
 }
@@ -56,7 +71,12 @@ interface IntroCardProps {
 // The assessment's own page: what it covers, how long it is, and the tutor's
 // instructions, with the way to start it underneath. One column that stops at
 // the design's width and lets the chips wrap on a phone.
-const IntroCard = ({ overview, notice, actions }: IntroCardProps) => {
+const IntroCard = ({
+  overview,
+  notice,
+  expired = false,
+  actions,
+}: IntroCardProps) => {
   const line = detailLine(overview);
   const description = overview.description.trim();
   const instruction = overview.instruction.trim();
@@ -103,6 +123,11 @@ const IntroCard = ({ overview, notice, actions }: IntroCardProps) => {
               {overview.fillInTheBlankCount} Fill in the blank
             </Chip>
           )}
+          {overview.trueFalseCount > 0 && (
+            <Chip icon={ClipboardIcon}>
+              {overview.trueFalseCount} True or false
+            </Chip>
+          )}
           {overview.attemptsAllowed !== null && (
             <Chip icon={RetryIcon}>
               {plural(overview.attemptsAllowed, "Attempt", "Attempts")} allowed
@@ -110,7 +135,7 @@ const IntroCard = ({ overview, notice, actions }: IntroCardProps) => {
           )}
         </ul>
 
-        {overview.expiresAt && (
+        {overview.expiresAt && !expired && (
           <p className="mt-2 text-sm leading-5 text-red">
             {formatExpiry(overview.expiresAt)}
           </p>

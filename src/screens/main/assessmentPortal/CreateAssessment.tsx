@@ -15,10 +15,18 @@ import BackLink from "./BackLink";
 import {
   ASSESSMENT_PORTAL_PATH,
   ASSESSMENT_STEPS,
-  ASSESSMENT_TYPES,
+  assessmentTypeTitle,
 } from "./content";
 import OverviewStep from "./OverviewStep";
+import {
+  OVERVIEW_STEP,
+  PARTICIPANTS_STEP,
+  QUESTIONS_STEP,
+  REVIEW_STEP,
+  isStepSaved,
+} from "./publishProgress";
 import ReviewStep from "./ReviewStep";
+import { useAssessmentTypes } from "./useAssessmentTypes";
 
 const CreateAssessment = () => {
   const router = useRouter();
@@ -27,15 +35,38 @@ const CreateAssessment = () => {
   const editingId = useCreateAssessmentStore((state) => state.editingId);
   const type = useCreateAssessmentStore((state) => state.type);
   const overview = useCreateAssessmentStore((state) => state.overview);
+  const published = useCreateAssessmentStore((state) => state.published);
   const setStep = useCreateAssessmentStore((state) => state.setStep);
   const setType = useCreateAssessmentStore((state) => state.setType);
   const updateOverview = useCreateAssessmentStore(
     (state) => state.updateOverview,
   );
 
+  // After a Publish that went part of the way, the parts already on the server
+  // can't be changed here (there's no endpoint for that yet), so their steps
+  // are skipped: a change there would never be sent.
+  const isSaved = (index: number) => isStepSaved(published, index);
+
   // Every step after the first needs the chosen type. If it's missing (a
-  // stale draft, or the page opened directly), start again from the type.
-  const activeStep = type ? step : 0;
+  // stale draft, or the page opened directly), start again from the type. A
+  // saved step opens the review instead, where the notice says what's left.
+  let activeStep = type ? step : 0;
+  if (isSaved(activeStep)) activeStep = REVIEW_STEP;
+
+  /** The nearest earlier step that can still be changed; null when none can. */
+  const previousOpenStep = () => {
+    for (let index = activeStep - 1; index >= 0; index -= 1) {
+      if (!isSaved(index)) return index;
+    }
+    return null;
+  };
+
+  /** Goes to a step, or to the review if that step's part is already saved. */
+  const goTo = (index: number) => setStep(isSaved(index) ? REVIEW_STEP : index);
+
+  // A step's own Previous button: with nothing earlier left to change, back
+  // to the review.
+  const goPrevious = () => setStep(previousOpenStep() ?? REVIEW_STEP);
 
   useEffect(() => {
     if (step !== activeStep) setStep(activeStep);
@@ -46,17 +77,25 @@ const CreateAssessment = () => {
     window.scrollTo({ top: 0 });
   }, [activeStep]);
 
+  // The API's name for the chosen type; until its list has loaded (an
+  // assessment opened to be edited starts past this step), the slug's.
+  const { types } = useAssessmentTypes();
   const typeLabel =
-    ASSESSMENT_TYPES.find((option) => option.value === type)?.title ?? "";
+    types.find((option) => option.value === type)?.title ??
+    assessmentTypeTitle(type);
 
+  // The page's Back link: the nearest earlier step that can still be changed,
+  // or out of the flow when there's none.
   const goBack = () => {
-    if (activeStep === 0) {
+    const previous = previousOpenStep();
+
+    if (previous === null) {
       // An assessment being edited goes back to its own page.
       router.push(editingId ? assessmentPath(editingId) : ASSESSMENT_PORTAL_PATH);
       return;
     }
 
-    setStep(activeStep - 1);
+    setStep(previous);
   };
 
   const renderStep = () => {
@@ -67,11 +106,11 @@ const CreateAssessment = () => {
             initialType={type}
             onContinue={(selected) => {
               setType(selected);
-              setStep(1);
+              setStep(OVERVIEW_STEP);
             }}
           />
         );
-      case 1:
+      case OVERVIEW_STEP:
         return (
           type && (
             <OverviewStep
@@ -79,28 +118,28 @@ const CreateAssessment = () => {
               typeLabel={typeLabel}
               overview={overview}
               onChange={updateOverview}
-              onContinue={() => setStep(2)}
+              onContinue={() => goTo(QUESTIONS_STEP)}
             />
           )
         );
-      case 2:
+      case QUESTIONS_STEP:
         return (
           <AddQuestionsStep
             typeLabel={typeLabel}
-            onPrevious={() => setStep(1)}
-            onContinue={() => setStep(3)}
+            onPrevious={goPrevious}
+            onContinue={() => goTo(PARTICIPANTS_STEP)}
           />
         );
-      case 3:
+      case PARTICIPANTS_STEP:
         return (
           <AccessParticipantsStep
             typeLabel={typeLabel}
-            onPrevious={() => setStep(2)}
-            onContinue={() => setStep(4)}
+            onPrevious={goPrevious}
+            onContinue={() => goTo(REVIEW_STEP)}
           />
         );
       default:
-        return <ReviewStep typeLabel={typeLabel} onEdit={setStep} />;
+        return <ReviewStep typeLabel={typeLabel} onEdit={goTo} />;
     }
   };
 

@@ -68,6 +68,27 @@ export interface Participant {
   email: string;
 }
 
+/**
+ * How far a Publish got. Publishing is several requests (see
+ * `publishAssessment.ts`), so one can fail after the assessment already exists
+ * on the server; this lets the next try carry on from there.
+ */
+export interface PublishProgress {
+  assessmentId: string;
+  /** When it was scheduled to go live, as sent; null when published straight away. */
+  premiere: { date: string; time: string } | null;
+  /** Who it was created for, as sent. */
+  accessibility: AssessmentAccess;
+  questionsSent: boolean;
+  /** Only a private assessment has participants to send. */
+  participantsSent: boolean;
+  /**
+   * Its status set to "published" (live, or live at its premiere). Done last,
+   * so it only goes live once everything else is in.
+   */
+  statusSent: boolean;
+}
+
 /** An assessment that already exists, loaded in to be edited. */
 export interface LoadedAssessment {
   id: string;
@@ -83,6 +104,8 @@ interface CreateAssessmentDraftState {
   step: number;
   /** The id of the assessment being edited; null when making a new one. */
   editingId: string | null;
+  /** Set once Publish has created the assessment on the server. */
+  published: PublishProgress | null;
   type: AssessmentType | null;
   overview: AssessmentOverview;
   /** In the order they will be asked. */
@@ -95,6 +118,7 @@ interface CreateAssessmentDraftState {
    */
   participants: Participant[];
   setStep: (step: number) => void;
+  setPublished: (published: PublishProgress) => void;
   setType: (type: AssessmentType) => void;
   updateOverview: (patch: Partial<AssessmentOverview>) => void;
   addQuestion: (question: AssessmentQuestion) => void;
@@ -136,12 +160,14 @@ export const useCreateAssessmentStore = create<CreateAssessmentDraftState>()(
     (set) => ({
       step: 0,
       editingId: null,
+      published: null,
       type: null,
       overview: initialOverview,
       questions: [],
       access: null,
       participants: [],
       setStep: (step) => set({ step }),
+      setPublished: (published) => set({ published }),
       // The default details depend on the type, so picking a different type
       // swaps them while keeping any the creator added themselves.
       setType: (type) =>
@@ -200,6 +226,7 @@ export const useCreateAssessmentStore = create<CreateAssessmentDraftState>()(
         set({
           step: 1,
           editingId: assessment.id,
+          published: null,
           type: assessment.type,
           overview: assessment.overview,
           questions: assessment.questions,
@@ -210,6 +237,7 @@ export const useCreateAssessmentStore = create<CreateAssessmentDraftState>()(
         set({
           step: 0,
           editingId: null,
+          published: null,
           type: null,
           overview: initialOverview,
           questions: [],
@@ -219,7 +247,7 @@ export const useCreateAssessmentStore = create<CreateAssessmentDraftState>()(
     }),
     {
       name: "create-assessment-draft",
-      version: 4,
+      version: 8,
       storage: createJSONStorage(() => window.sessionStorage),
       // Drafts saved by an older version are brought up to date one version at
       // a time, so none of them reaches the pages in a shape they don't expect.
@@ -250,6 +278,36 @@ export const useCreateAssessmentStore = create<CreateAssessmentDraftState>()(
 
         // Version 4 added editing an existing assessment.
         if (version < 4) draft = { ...draft, editingId: null };
+
+        // Version 7 notes how far a Publish got. Versions 5 and 6 (never
+        // released) kept part of it as `createdId` and `questionsSent`.
+        if (version < 7) {
+          const { createdId, questionsSent, ...rest } =
+            draft as CreateAssessmentDraftState & {
+              createdId?: string | null;
+              questionsSent?: boolean;
+            };
+
+          draft = {
+            ...rest,
+            published: createdId
+              ? {
+                  assessmentId: createdId,
+                  premiere: null,
+                  accessibility: rest.access ?? "public",
+                  questionsSent: Boolean(questionsSent),
+                  participantsSent: false,
+                  statusSent: false,
+                }
+              : null,
+          };
+        }
+
+        // Version 8 publishes the assessment as a last step. One created
+        // before it was never published, so that step is still to do.
+        if (version < 8 && draft.published) {
+          draft = { ...draft, published: { ...draft.published, statusSent: false } };
+        }
 
         return draft;
       },
