@@ -67,8 +67,12 @@ const ParticipantsTab = ({ assessment }: { assessment: AssessmentDetail }) => {
     setPage(1);
   };
 
-  const failed = (message: string) =>
-    toast.error(message, { id: "assessment-participants" });
+  // The API's own words when it gave some (an email already on the list).
+  const failed = (error: unknown, fallback: string) =>
+    toast.error(
+      error instanceof Error && error.message ? error.message : fallback,
+      { id: "assessment-participants" },
+    );
 
   const handleSave = async (saved: Participant) => {
     const editing = dialog?.kind === "manual" ? dialog.participant : null;
@@ -78,18 +82,15 @@ const ParticipantsTab = ({ assessment }: { assessment: AssessmentDetail }) => {
       else await addParticipants([saved]);
 
       setDialog(null);
-    } catch {
-      failed("We couldn't save this participant. Please try again.");
+    } catch (error) {
+      failed(error, "We couldn't save this participant. Please try again.");
     }
   };
 
+  // A failure is left to the upload dialog, which stays open and says so.
   const handleUpload = async (added: Participant[]) => {
-    try {
-      await addParticipants(added);
-      setDialog(null);
-    } catch {
-      failed("We couldn't add these participants. Please try again.");
-    }
+    await addParticipants(added);
+    setDialog(null);
   };
 
   const handleDelete = async () => {
@@ -98,8 +99,8 @@ const ParticipantsTab = ({ assessment }: { assessment: AssessmentDetail }) => {
     try {
       await removeParticipant(deleting.id);
       setDeleting(null);
-    } catch {
-      failed("We couldn't delete this participant. Please try again.");
+    } catch (error) {
+      failed(error, "We couldn't delete this participant. Please try again.");
     }
   };
 

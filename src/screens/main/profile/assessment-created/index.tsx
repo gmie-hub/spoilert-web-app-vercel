@@ -3,15 +3,14 @@
 import { useDeferredValue, useMemo, useState } from "react";
 
 import Image from "next/image";
-import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import { LuListFilter } from "react-icons/lu";
 
 import EmptyImage from "@spt/assets/icons/Empty Image.svg";
 import Button from "@spt/components/button";
 import NoData from "@spt/components/noData";
-import { CREATE_ASSESSMENT_PATH } from "@spt/screens/main/assessmentPortal/content";
-import { useCreateAssessmentStore } from "@spt/store/createAssessmentStore";
+import UnfinishedAssessmentBanner from "@spt/screens/main/assessmentPortal/UnfinishedAssessmentBanner";
+import { useStartNewAssessment } from "@spt/screens/main/assessmentPortal/useStartNewAssessment";
 
 import AssessmentCard from "./AssessmentCard";
 import AssessmentsListSkeleton from "./AssessmentsListSkeleton";
@@ -45,7 +44,6 @@ const matchesTab = (status: AssessmentStatus, tab: TabId) => {
 };
 
 const AssessmentCreatedPage = () => {
-  const router = useRouter();
   const { assessments, isLoading, isError, errorMessage } =
     useCreatedAssessments();
 
@@ -71,11 +69,9 @@ const AssessmentCreatedPage = () => {
     })),
   ];
 
-  const handleCreate = () => {
-    // A new assessment starts from an empty draft.
-    useCreateAssessmentStore.getState().reset();
-    router.push(CREATE_ASSESSMENT_PATH);
-  };
+  // A new assessment starts from an empty draft (asking first while one is
+  // unfinished).
+  const { start: handleCreate, confirmModal } = useStartNewAssessment();
 
   const renderBody = () => {
     if (isLoading) return <AssessmentsListSkeleton />;
@@ -187,7 +183,11 @@ const AssessmentCreatedPage = () => {
         Assessment Spoylz Created
       </h1>
 
+      <UnfinishedAssessmentBanner className="mt-6" />
+
       <div className="mt-6">{renderBody()}</div>
+
+      {confirmModal}
     </div>
   );
 };

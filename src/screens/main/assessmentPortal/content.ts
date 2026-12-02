@@ -59,7 +59,14 @@ export const PORTAL_FEATURES: PortalFeature[] = [
   },
 ];
 
-export type AssessmentType =
+/**
+ * An assessment type, by its slug in kebab case ("job-recruitment"). The API
+ * decides which types exist (`GET /assessments/types`), so any slug can come.
+ */
+export type AssessmentType = string;
+
+/** The types the create flow has its own questions, icon and wording for. */
+export type KnownAssessmentType =
   | "job-recruitment"
   | "job-promotion"
   | "examination"
@@ -69,66 +76,99 @@ export type AssessmentType =
   | "practice-test"
   | "other";
 
+/** One card on the "Assessment Type" step, from `GET /assessments/types`. */
 export interface AssessmentTypeOption {
+  /** The API's id for the type; null when it didn't send one. */
+  id: string | null;
   value: AssessmentType;
   title: string;
   description: string;
   icon: IconComponent;
 }
 
-export const ASSESSMENT_TYPES: AssessmentTypeOption[] = [
-  {
-    value: "job-recruitment",
+interface TypeCopy {
+  title: string;
+  description: string;
+  icon: IconComponent;
+}
+
+// The design's icon and wording for each type the app knows. The API's own
+// name and description come first; these fill in what it leaves out.
+const TYPE_COPY: Record<KnownAssessmentType, TypeCopy> = {
+  "job-recruitment": {
     title: "Job Recruitment",
     description: "Evaluate applicants for interviews and candidate screening.",
     icon: BriefcaseIcon,
   },
-  {
-    value: "job-promotion",
+  "job-promotion": {
     title: "Job Promotion",
     description: "Evaluate employees for promotion and career progression.",
     icon: CubeIcon,
   },
-  {
-    value: "examination",
+  examination: {
     title: "Examination",
     description:
       "Conduct formal school, university or organizational examinations.",
     icon: BookOpenIcon,
   },
-  {
-    value: "continuous-assessment",
+  "continuous-assessment": {
     title: "Continuous Assessment",
     description: "Create CA tests, quizzes and regular academic assessments.",
     icon: DocumentIcon,
   },
-  {
-    value: "training-assessment",
+  "training-assessment": {
     title: "Training Assessment",
     description: "Evaluate employee or learner understanding after training.",
     icon: GraduationCapIcon,
   },
-  {
-    value: "professional-certification",
+  "professional-certification": {
     title: "Professional Certification",
     description: "Test knowledge and competency for certification.",
     icon: CertificateIcon,
   },
-  {
-    value: "practice-test",
+  "practice-test": {
     title: "Practice Test",
     description:
       "Create mock exams, JAMB practice tests, other preparation tests.",
     icon: ClipboardIcon,
   },
-  {
-    value: "other",
+  other: {
     title: "Other",
     description:
       "Create an assessment for a use case outside the predefined categories.",
     icon: OverlapIcon,
   },
-];
+};
+
+export const isKnownAssessmentType = (
+  type: AssessmentType | null | undefined,
+): type is KnownAssessmentType =>
+  typeof type === "string" &&
+  Object.prototype.hasOwnProperty.call(TYPE_COPY, type);
+
+/** The design's wording and icon for a type; null for one the app doesn't know. */
+export const assessmentTypeCopy = (type: AssessmentType | null | undefined) =>
+  isKnownAssessmentType(type) ? TYPE_COPY[type] : null;
+
+/** The API's slug as the app keeps it: "job_promotion" → "job-promotion". */
+export const toAssessmentTypeValue = (slug: string | null | undefined) =>
+  (slug ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+
+/**
+ * A type's name where the API's list isn't at hand: the design's title, or the
+ * slug read as words ("interview-prep" → "Interview Prep").
+ */
+export const assessmentTypeTitle = (type: AssessmentType | null | undefined) =>
+  assessmentTypeCopy(type)?.title ??
+  (type ?? "")
+    .split("-")
+    .filter(Boolean)
+    .map((word) => word[0].toUpperCase() + word.slice(1))
+    .join(" ");
 
 export const ASSESSMENT_STEPS = [
   "Assessment Type",

@@ -1,4 +1,5 @@
 import type { AssessmentAccess } from "@spt/screens/main/assessmentPortal/content";
+import { saveAssessmentParticipants } from "@spt/screens/main/assessmentPortal/participantsApi";
 import type { Participant } from "@spt/store/createAssessmentStore";
 
 import type {
@@ -34,15 +35,16 @@ export const changeAssessmentAccess = async (
 };
 
 /**
- * Adds people to a private assessment and returns them as saved. Nothing is
- * sent yet, so they come back as the tutor entered them: just added, not yet
- * started. The server's own record should replace this when the endpoint exists.
+ * Adds people to a private assessment (`participantsApi.ts`: the file, then the
+ * list) and returns them as added: just now, not yet started. The page reads
+ * the assessment again afterwards for the server's own record.
  */
 export const addAssessmentParticipants = async (
   id: string,
   participants: Participant[],
 ): Promise<AssessmentParticipant[]> => {
-  void id;
+  await saveAssessmentParticipants(id, participants);
+
   const addedAt = new Date().toISOString();
 
   return participants.map((participant) => ({

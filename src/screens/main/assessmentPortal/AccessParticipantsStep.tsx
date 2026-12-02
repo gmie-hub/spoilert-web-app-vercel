@@ -31,16 +31,27 @@ interface AccessCardProps {
   option: AccessOption;
   checked: boolean;
   onSelect: () => void;
+  /** Already sent with the assessment, so it can't be changed. */
+  disabled?: boolean;
 }
 
 // A radio button laid out as a card; the native input stays (hidden) so the
 // pair can be reached and changed from the keyboard.
-const AccessCard = ({ option, checked, onSelect }: AccessCardProps) => (
+const AccessCard = ({
+  option,
+  checked,
+  onSelect,
+  disabled = false,
+}: AccessCardProps) => (
   <label
-    className={`flex cursor-pointer items-start gap-2.5 rounded-xl border px-4 py-3 transition-colors ${
+    className={`flex items-start gap-2.5 rounded-xl border px-4 py-3 transition-colors ${
+      disabled ? "cursor-not-allowed" : "cursor-pointer"
+    } ${
       checked
         ? "border-blue bg-blue-lightest"
-        : "border-gray-lightest bg-white hover:border-blue-light"
+        : `border-gray-lightest bg-white ${
+            disabled ? "opacity-60" : "hover:border-blue-light"
+          }`
     }`}
   >
     <input
@@ -48,6 +59,7 @@ const AccessCard = ({ option, checked, onSelect }: AccessCardProps) => (
       name="assessment-access"
       value={option.value}
       checked={checked}
+      disabled={disabled}
       onChange={onSelect}
       className="peer sr-only"
     />
@@ -82,8 +94,15 @@ const AccessParticipantsStep = ({
   onPrevious,
   onContinue,
 }: AccessParticipantsStepProps) => {
-  const access = useCreateAssessmentStore((state) => state.access);
+  const draftAccess = useCreateAssessmentStore((state) => state.access);
   const participants = useCreateAssessmentStore((state) => state.participants);
+  // Once Publish has created the assessment, who can access it was sent with
+  // it and can't be changed here; only the participants still can.
+  const createdAs = useCreateAssessmentStore(
+    (state) => state.published?.accessibility ?? null,
+  );
+  const access = createdAs ?? draftAccess;
+  const accessLocked = createdAs !== null;
   const setAccess = useCreateAssessmentStore((state) => state.setAccess);
   const addParticipants = useCreateAssessmentStore(
     (state) => state.addParticipants,
@@ -138,14 +157,16 @@ const AccessParticipantsStep = ({
 
             {/* Back to the choice, with nothing picked, so either option can
                 be taken; the list is kept for if private is picked again. */}
-            <Button
-              variant="outline"
-              className="shrink-0 gap-3! py-[11px]!"
-              iconLeft={<PencilIcon size={20} className="block" />}
-              onClick={() => setAccess(null)}
-            >
-              Change Access
-            </Button>
+            {!accessLocked && (
+              <Button
+                variant="outline"
+                className="shrink-0 gap-3! py-[11px]!"
+                iconLeft={<PencilIcon size={20} className="block" />}
+                onClick={() => setAccess(null)}
+              >
+                Change Access
+              </Button>
+            )}
           </div>
 
           <Button
@@ -219,10 +240,18 @@ const AccessParticipantsStep = ({
                   key={option.value}
                   option={option}
                   checked={access === option.value}
+                  disabled={accessLocked}
                   onSelect={() => setAccess(option.value)}
                 />
               ))}
             </div>
+
+            {accessLocked && (
+              <p className="mt-3 text-sm leading-5 text-gray">
+                This was saved when your assessment was created, so it
+                can&apos;t be changed here.
+              </p>
+            )}
           </div>
 
           {isPrivate && (

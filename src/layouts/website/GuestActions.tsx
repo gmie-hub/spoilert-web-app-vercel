@@ -5,6 +5,8 @@ import { usePathname, useRouter } from "next/navigation";
 
 import Button from "@spt/components/button";
 
+import { headerAuthHref } from "./headerAuthHref";
+
 /** Header actions shown to logged-out visitors on md+ screens. */
 const GuestActions = () => {
   const router = useRouter();
@@ -28,7 +30,7 @@ const GuestActions = () => {
       <Button
         variant="outline"
         className="rounded-full px-4 md:px-6 lg:px-8 xl:px-14 text-sm"
-        onClick={() => router.push("/auth/signin")}
+        onClick={() => router.push(headerAuthHref("/auth/signin"))}
       >
         Login
       </Button>
@@ -36,7 +38,7 @@ const GuestActions = () => {
       <Button
         variant="default"
         className="rounded-full px-4 md:px-5 lg:px-6 text-sm whitespace-nowrap"
-        onClick={() => router.push("/auth/signup")}
+        onClick={() => router.push(headerAuthHref("/auth/signup"))}
       >
         <span className="hidden sm:inline">Sign Up For Free</span>
         <span className="sm:hidden">Sign Up</span>

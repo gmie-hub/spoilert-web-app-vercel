@@ -5,6 +5,8 @@ import Link from "next/link";
 
 import Button from "@spt/components/button";
 
+import { headerAuthHref } from "./headerAuthHref";
+
 interface NavLink {
   icon: string | any;
   name: string;
@@ -88,7 +90,7 @@ const MobileMenu: React.FC<MobileMenuProps> = ({
               variant="outline"
               className="w-full sm:w-1/2 rounded-full"
               onClick={() => {
-                router.push("/auth/signin");
+                router.push(headerAuthHref("/auth/signin"));
                 setIsMenuOpen(false);
               }}
             >
@@ -99,7 +101,7 @@ const MobileMenu: React.FC<MobileMenuProps> = ({
               variant="default"
               className="w-full sm:w-1/2 rounded-full"
               onClick={() => {
-                router.push("/auth/signup");
+                router.push(headerAuthHref("/auth/signup"));
                 setIsMenuOpen(false);
               }}
             >

@@ -7,8 +7,8 @@ export const formatNumericDate = (iso: string) => {
   return `${pad(date.getDate())}-${pad(date.getMonth() + 1)}-${date.getFullYear()}`;
 };
 
-/** ISO → { day: "September 15, 2026", time: "9:00AM" }. */
-export const formatPremiere = (iso: string) => {
+/** ISO → { day: "September 15, 2026", time: "9:00AM" }: a premiere, an expiry. */
+export const formatDayAndTime = (iso: string) => {
   const date = new Date(iso);
   const hours = date.getHours();
   const month = date.toLocaleString("en-US", { month: "long" });

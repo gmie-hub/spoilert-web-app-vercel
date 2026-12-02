@@ -32,6 +32,19 @@ const toCsv = (rows: string[][]) =>
 export const buildSampleCsv = () =>
   `${BYTE_ORDER_MARK}${toCsv([SAMPLE_HEADERS, ...SAMPLE_ROWS])}\r\n`;
 
+/**
+ * The file the API reads participants from (`/assessments/participants/{id}/load`),
+ * built from the list as the tutor left it (the file they chose has already
+ * been read, checked and de-duplicated here). The header is the API's own field
+ * names, and there is no byte order mark: it would become part of the first
+ * header and hide the name column.
+ */
+export const buildParticipantsUploadCsv = (participants: Participant[]) =>
+  `${toCsv([
+    ["full_name", "email"],
+    ...participants.map(({ name, email }) => [name.trim(), email.trim()]),
+  ])}\r\n`;
+
 const countOf = (text: string, character: string) =>
   text.split(character).length - 1;
 

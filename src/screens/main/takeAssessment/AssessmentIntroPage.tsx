@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -24,12 +24,14 @@ import {
   noAttemptsLeftText,
 } from "./attempts";
 import BeforeYouBeginModal from "./BeforeYouBeginModal";
+import ExpiredNotice from "./ExpiredNotice";
 import IntroCard from "./IntroCard";
 import IntroSkeleton from "./IntroSkeleton";
 import PageFrame from "./PageFrame";
 import ScheduledNotice from "./ScheduledNotice";
 import { startAssessment } from "./takeAssessmentApi";
 import { useAssessmentOverview } from "./useAssessmentOverview";
+import { useHasPassed } from "./useHasPassed";
 import { useIsClient } from "./useIsClient";
 import { useRemainingSeconds } from "./useRemainingSeconds";
 
@@ -53,29 +55,46 @@ interface AssessmentIntroPageProps {
   assessmentId: string;
   /** The email a private assessment's invitation was sent to, from its link. */
   invitedEmail: string | null;
-  /** From a shared link (`?token=`); lets them start without logging in. */
+  /**
+   * The link's `?token=`. It isn't a login: the learner still logs in before
+   * starting, and the token goes in the body of the requests that need it.
+   */
   accessToken?: string | null;
+  /**
+   * Where logging in or signing up brings the learner back to: the address
+   * this page was opened at. Defaults to `/assessment?id=…&token=…`.
+   */
+  returnPath?: string;
 }
 
-// An assessment's own page, in one of three states:
+// An assessment's own page, in one of four states:
+// - expired: its details, a notice saying when it expired, and a disabled
+//   "Assessment Expired", for everyone (a learner whose attempt is still
+//   running can finish it). It turns into this by itself at its expiry;
 // - scheduled and not open yet: a countdown and "Not Available Yet", for
 //   everyone. At zero it turns into one of the other two by itself;
-// - logged in, or carrying the link's token: "Start Assessment", which first
-//   asks for whatever details the tutor wants tied to the attempt. A signed-in
-//   learner is told how many of the allowed attempts they have left, can
-//   continue one still running, and can't start once none are left;
-// - neither: Sign Up / Log In, which bring the learner back here.
+// - logged in: "Start Assessment", which first asks for whatever details the
+//   tutor wants tied to the attempt. The learner is told how many of the
+//   allowed attempts they have left, can continue one still running, and
+//   can't start once none are left;
+// - not logged in: the details, with Log In (a link with a token) or Sign Up /
+//   Log In (one without). Either brings the learner back here, token and all.
 const AssessmentIntroPage = ({
   assessmentId,
   invitedEmail,
   accessToken = null,
+  returnPath,
 }: AssessmentIntroPageProps) => {
   const router = useRouter();
   const { overview, isLoading, isError, errorMessage } = useAssessmentOverview(
     assessmentId,
     accessToken,
   );
-  const opensIn = useRemainingSeconds(overview?.premiereAt ?? null);
+  const isExpired = useHasPassed(overview?.expiresAt ?? null);
+  // Once expired, a premiere still ahead (it can't open now) isn't counted.
+  const opensIn = useRemainingSeconds(
+    isExpired ? null : (overview?.premiereAt ?? null),
+  );
   const isScheduled = opensIn !== null && opensIn > 0;
 
   const user = useAuthStore((state) => state.user);
@@ -96,8 +115,7 @@ const AssessmentIntroPage = ({
     }
   }, [resuming, accessToken]);
 
-  // Only the signed-in learner's own attempts are counted; someone with just
-  // the link's token can't be told apart from anyone else.
+  // Only the signed-in learner's own attempts are counted.
   const allowance = overview
     ? attemptAllowance(overview, user ? String(user.id) : null, Date.now())
     : null;
@@ -105,6 +123,8 @@ const AssessmentIntroPage = ({
   const canContinue = resuming || Boolean(allowance?.inProgress);
   const outOfAttempts =
     Boolean(user) && allowance?.remaining === 0 && !canContinue;
+  // Expired, with nothing of theirs still running to finish.
+  const isClosed = isExpired && !canContinue;
 
   const [askingForInfo, setAskingForInfo] = useState(false);
   const [isStarting, setIsStarting] = useState(false);
@@ -144,7 +164,7 @@ const AssessmentIntroPage = ({
   };
 
   const handleStart = () => {
-    if (!overview || isScheduled || outOfAttempts) return;
+    if (!overview || isClosed || isScheduled || outOfAttempts) return;
 
     if (resuming) {
       router.push(assessmentQuestionsPath(overview.id));
@@ -180,14 +200,44 @@ const AssessmentIntroPage = ({
       );
     }
 
-    // Until the saved login has loaded we can't tell which buttons to show,
-    // unless the link's token already lets them start.
-    if (!accessToken && !hasHydrated) {
+    // Until the saved login has loaded we can't tell which buttons to show.
+    if (!hasHydrated) {
       return <Bone className="h-12 w-full" rounded="rounded-xl" />;
     }
 
-    if (!accessToken && !user) {
-      const next = assessmentIntroPath(assessmentId);
+    // Nothing to log in for, whoever is looking.
+    if (isClosed) {
+      return (
+        <>
+          <UnavailableButton>Assessment Expired</UnavailableButton>
+          {backToHome}
+        </>
+      );
+    }
+
+    if (!user) {
+      // Back here once they're in, with the link's token still on the address
+      // so the start sends it.
+      const next =
+        returnPath ?? assessmentIntroPath(assessmentId, { token: accessToken });
+      const loginHref = authHref("/auth/signin", { next, email: invitedEmail });
+
+      // The link's token isn't a login, so they log in before starting.
+      if (accessToken) {
+        return (
+          <>
+            <Button
+              variant="darkBlue"
+              className="w-full"
+              onClick={() => router.push(loginHref)}
+            >
+              Log In
+            </Button>
+
+            {backToHome}
+          </>
+        );
+      }
 
       return (
         <>
@@ -204,7 +254,7 @@ const AssessmentIntroPage = ({
           <p className="text-center text-sm text-gray">
             Already have an account?{" "}
             <Link
-              href={authHref("/auth/signin", { next, email: invitedEmail })}
+              href={loginHref}
               className="font-semibold text-yellow hover:underline"
             >
               Log In
@@ -268,17 +318,26 @@ const AssessmentIntroPage = ({
       );
     }
 
+    let notice: ReactNode = null;
+
+    if (isExpired && overview.expiresAt) {
+      notice = (
+        <ExpiredNotice expiredAt={overview.expiresAt} canFinish={canContinue} />
+      );
+    } else if (isScheduled && overview.premiereAt) {
+      notice = (
+        <ScheduledNotice
+          premiereAt={overview.premiereAt}
+          secondsLeft={opensIn ?? 0}
+        />
+      );
+    }
+
     return (
       <IntroCard
         overview={overview}
-        notice={
-          isScheduled && overview.premiereAt ? (
-            <ScheduledNotice
-              premiereAt={overview.premiereAt}
-              secondsLeft={opensIn ?? 0}
-            />
-          ) : null
-        }
+        notice={notice}
+        expired={isExpired}
         actions={renderActions()}
       />
     );

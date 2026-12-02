@@ -55,7 +55,12 @@ const plural = (count: number) => (count === 1 ? "" : "s");
 interface UploadParticipantsModalProps {
   /** Everyone already on the list, so repeated emails are skipped. */
   participants: Participant[];
-  onAdd: (participants: Participant[]) => void;
+  /**
+   * Takes the people read from the file. It may send them somewhere first (an
+   * assessment that already exists); "added" is only said once it resolves,
+   * and if it throws its message is shown instead.
+   */
+  onAdd: (participants: Participant[]) => void | Promise<void>;
   onClose: () => void;
 }
 
@@ -95,8 +100,18 @@ const UploadParticipantsModal = ({
     setReading(true);
 
     try {
-      const { participants: added, invalid, duplicates } =
-        importParticipantsFromCsv(await file.text(), participants);
+      let imported: ReturnType<typeof importParticipantsFromCsv>;
+
+      try {
+        imported = importParticipantsFromCsv(await file.text(), participants);
+      } catch {
+        toast.error("We couldn't read that file. Please try again.", {
+          id: "assessment-upload",
+        });
+        return;
+      }
+
+      const { participants: added, invalid, duplicates } = imported;
 
       if (added.length === 0) {
         toast.error(
@@ -106,9 +121,20 @@ const UploadParticipantsModal = ({
         return;
       }
 
+      try {
+        await onAdd(added);
+      } catch (error) {
+        toast.error(
+          error instanceof Error && error.message
+            ? error.message
+            : "We couldn't add these participants. Please try again.",
+          { id: "assessment-upload" },
+        );
+        return;
+      }
+
       const skipped = invalid + duplicates;
 
-      onAdd(added);
       toast.success(
         `${added.length} participant${plural(added.length)} added.${
           skipped > 0
@@ -116,10 +142,6 @@ const UploadParticipantsModal = ({
             : ""
         }`,
       );
-    } catch {
-      toast.error("We couldn't read that file. Please try again.", {
-        id: "assessment-upload",
-      });
     } finally {
       setReading(false);
     }

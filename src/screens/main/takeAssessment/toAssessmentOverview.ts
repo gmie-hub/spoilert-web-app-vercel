@@ -1,7 +1,9 @@
 import {
-  ASSESSMENT_TYPES,
   type AssessmentType,
+  isKnownAssessmentType,
+  toAssessmentTypeValue,
 } from "@spt/screens/main/assessmentPortal/content";
+import { typeAskingFor } from "@spt/screens/main/assessmentPortal/overviewFields";
 import {
   type ApiAssessment,
   toPublicAssessment,
@@ -31,19 +33,14 @@ export interface ApiAssessmentDetail extends ApiAssessment {
     | null;
   /** The type's questions (company, course_code…), in snake_case. */
   details?: Record<string, unknown> | null;
-  /** What the learner is asked for before starting. */
-  additional_details?: unknown[] | null;
+  /**
+   * What the learner is asked for before starting: a list, or (as the create
+   * flow sends it) an object of labels by key.
+   */
+  additional_details?: unknown[] | Record<string, unknown> | null;
   type?: { slug?: string | null } | null;
   questions?: { type?: string | null; question_type?: string | null }[] | null;
 }
-
-const TYPE_VALUES = new Set<string>(ASSESSMENT_TYPES.map(({ value }) => value));
-
-// "job_promotion" → "job-promotion"; anything unknown counts as "Other".
-const toType = (slug: string | null | undefined): AssessmentType => {
-  const value = (slug ?? "").trim().toLowerCase().replace(/_/g, "-");
-  return TYPE_VALUES.has(value) ? (value as AssessmentType) : "other";
-};
 
 const toCamel = (key: string) =>
   key.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase());
@@ -51,9 +48,9 @@ const toCamel = (key: string) =>
 // Where the API's name for a detail differs from the create flow's key.
 const DETAIL_ALIASES: Record<string, string> = { jobTitle: "jobRole" };
 
+// The answers to the type's questions, keyed the way the create flow keys them.
 const toDetails = (
   raw: ApiAssessmentDetail["details"],
-  type: AssessmentType,
 ): Record<string, string> => {
   const details: Record<string, string> = {};
 
@@ -64,14 +61,30 @@ const toDetails = (
     details[DETAIL_ALIASES[camel] ?? camel] = String(value).trim();
   });
 
-  // "Other" asks for one "Institution or Organization"; the API files it under
-  // `organization`.
-  if (type === "other" && !details.institutionOrOrganization) {
-    const name = details.organization || details.institution;
-    if (name) details.institutionOrOrganization = name;
-  }
-
   return details;
+};
+
+// "job_promotion" → "job-promotion". The details response doesn't name the
+// type yet (only its `assessment_type_id`), so until it does, the type is the
+// one whose questions its details answer, else "Other".
+const toType = (
+  slug: string | null | undefined,
+  details: Record<string, string>,
+): AssessmentType =>
+  toAssessmentTypeValue(slug) || typeAskingFor(Object.keys(details)) || "other";
+
+// "Other" asks for one "Institution or Organization"; the API files it under
+// `organization`. A type the app doesn't know is asked the same.
+const withOtherAnswers = (
+  details: Record<string, string>,
+  type: AssessmentType,
+) => {
+  const asksLikeOther = type === "other" || !isKnownAssessmentType(type);
+  const name = details.organization || details.institution;
+
+  return asksLikeOther && !details.institutionOrOrganization && name
+    ? { ...details, institutionOrOrganization: name }
+    : details;
 };
 
 // Who it is for, shown under the title: the first of these the type asked for.
@@ -86,9 +99,16 @@ const ORGANIZATION_KEYS = [
 const toOrganization = (details: Record<string, string>) =>
   ORGANIZATION_KEYS.map((key) => details[key]).find(Boolean) ?? null;
 
-// Each item is either the label itself or an object carrying it.
+// A list whose items are the label itself or an object carrying it, or an
+// object of labels by key ({ matric_number: "Matric Number" }).
+const requestedInfoItems = (raw: ApiAssessmentDetail["additional_details"]) => {
+  if (Array.isArray(raw)) return raw;
+  if (raw && typeof raw === "object") return Object.values(raw);
+  return [];
+};
+
 const toRequestedInfo = (raw: ApiAssessmentDetail["additional_details"]) =>
-  (Array.isArray(raw) ? raw : [])
+  requestedInfoItems(raw)
     .map((item) => {
       if (typeof item === "string") return item.trim();
       if (!item || typeof item !== "object") return "";
@@ -102,19 +122,18 @@ const toRequestedInfo = (raw: ApiAssessmentDetail["additional_details"]) =>
 const countQuestionTypes = (questions: ApiAssessmentDetail["questions"]) => {
   let multipleChoice = 0;
   let fillInTheBlank = 0;
+  let trueFalse = 0;
 
   (questions ?? []).forEach((question) => {
     const kind = (question?.type ?? question?.question_type ?? "").toLowerCase();
 
     if (kind.includes("blank") || kind.includes("fill")) fillInTheBlank += 1;
     else if (kind.includes("choice") || kind.includes("mcq")) multipleChoice += 1;
+    else if (kind.includes("true") || kind.includes("bool")) trueFalse += 1;
   });
 
-  return { multipleChoice, fillInTheBlank };
+  return { multipleChoice, fillInTheBlank, trueFalse };
 };
-
-const hasEnded = (expiresAt: string | null) =>
-  !!expiresAt && new Date(expiresAt).getTime() <= Date.now();
 
 const toIsoDate = (value: string | null | undefined) => {
   if (!value) return null;
@@ -134,7 +153,8 @@ const OPEN_STATUSES = new Set(["published", "scheduled"]);
 
 /**
  * The learner's view of one assessment, or null when it isn't open: still a
- * draft, archived, or past its expiry.
+ * draft, or archived. One past its expiry is kept, so its page can show what
+ * it was and say that it has expired.
  */
 export const toAssessmentOverview = (
   raw: ApiAssessmentDetail,
@@ -142,11 +162,12 @@ export const toAssessmentOverview = (
   if (raw.status && !OPEN_STATUSES.has(raw.status)) return null;
 
   const base = toPublicAssessment(raw);
-  if (hasEnded(base.expiresAt)) return null;
-
-  const type = toType(raw.type?.slug);
-  const details = toDetails(raw.details, type);
-  const { multipleChoice, fillInTheBlank } = countQuestionTypes(raw.questions);
+  const answers = toDetails(raw.details);
+  const type = toType(raw.type?.slug, answers);
+  const details = withOtherAnswers(answers, type);
+  const { multipleChoice, fillInTheBlank, trueFalse } = countQuestionTypes(
+    raw.questions,
+  );
 
   return {
     id: base.id,
@@ -159,6 +180,7 @@ export const toAssessmentOverview = (
     questionCount: base.questionCount,
     multipleChoiceCount: multipleChoice,
     fillInTheBlankCount: fillInTheBlank,
+    trueFalseCount: trueFalse,
     timeLimitMinutes: base.timeLimitMinutes,
     publishedAt: toIsoDate(raw.published_at ?? raw.created_at),
     premiereAt: toIsoDate(raw.premier_at),

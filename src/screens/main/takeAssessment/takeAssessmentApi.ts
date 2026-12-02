@@ -25,9 +25,10 @@ import type {
 // page shows it.
 //
 // Each takes the `linkToken`, the one the assessment's link brought
-// (`?token=`; the mobile app opens the page with its login's). When no one is
-// logged in it goes where a login's token goes, `Authorization: Bearer …`
-// (`guestToken`); a logged-in user's own token still goes instead.
+// (`?token=`). It isn't a login: the learner logs in before starting, and their
+// own token goes in `Authorization`. The link's goes in the body of the
+// requests that need it (the start's `token`). Only while no one is logged in
+// (reading the details) is it sent in the header instead (`guestToken`).
 //
 // The attempt belongs to the server: it should start the clock on `start`, hand
 // back when it ends, and refuse answers that arrive after it.
@@ -106,8 +107,8 @@ export const startAssessment = async (
   const body: Record<string, unknown> = {};
 
   // The API refuses a start without it ("The token field is required."): the
-  // assessment's own token, or the link's when the details didn't send one.
-  const token = assessmentToken ?? linkToken;
+  // link's token, or the assessment's own when the link didn't bring one.
+  const token = linkToken ?? assessmentToken;
   if (token) body.token = token;
   // The "Before You Begin" answers, under the assessment's own name for the
   // fields; rename it here if the API reads another.

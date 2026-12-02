@@ -2,7 +2,7 @@ import { Fragment } from "react";
 
 import { ClockIcon } from "@spt/screens/main/assessmentPortal/icons";
 
-import { formatPremiere, splitCountdown } from "./format";
+import { formatDayAndTime, splitCountdown } from "./format";
 
 interface ScheduledNoticeProps {
   /** ISO. When it opens. */
@@ -19,7 +19,7 @@ const plural = (count: number, unit: string) =>
 // Tells the learner when a scheduled assessment opens, with a countdown to it.
 // On a phone the countdown drops under the date and its boxes share the width.
 const ScheduledNotice = ({ premiereAt, secondsLeft }: ScheduledNoticeProps) => {
-  const { day, time } = formatPremiere(premiereAt);
+  const { day, time } = formatDayAndTime(premiereAt);
   const { days, hours, minutes, seconds } = splitCountdown(secondsLeft);
 
   const units = [
